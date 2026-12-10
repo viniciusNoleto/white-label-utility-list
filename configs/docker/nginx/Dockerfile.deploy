@@ -1,0 +1,6 @@
+# Versão fixa: `nginx:alpine` acompanhava o mainline e podia mudar de comportamento num rebuild.
+FROM nginx:1.28-alpine
+
+RUN apk add --no-cache certbot certbot-nginx
+
+RUN mkdir -p /etc/letsencrypt

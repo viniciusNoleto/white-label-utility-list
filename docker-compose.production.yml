@@ -1,0 +1,96 @@
+# Variáveis do app: vêm do .env via `env_file`. Antes o serviço do app não recebia
+# nenhuma variável (o .env está no .dockerignore e não entra na imagem), então
+# `libs/db.ts` tentava conectar em localhost:NaN e o app subia sem banco.
+
+x-app-env: &app-env
+  env_file: .env
+  environment:
+    NODE_ENV: production
+
+services:
+  # Aplica as migrações pendentes e termina. O app só sobe depois que ele sai com sucesso —
+  # código novo nunca roda contra o schema antigo.
+  white-label-utility-list-migrate:
+    container_name: white-label-utility-list-migrate
+    <<: *app-env
+    build:
+      dockerfile: ./configs/docker/node/Dockerfile.deploy
+      target: migrator
+    image: white-label-utility-list-migrate:${IMAGE_TAG:-latest}
+    restart: "no"
+    networks:
+      - white-label-utility-list-network
+    depends_on:
+      white-label-utility-list-postgres:
+        condition: service_healthy
+
+  white-label-utility-list-front:
+    container_name: white-label-utility-list-front
+    <<: *app-env
+    restart: unless-stopped
+    build:
+      dockerfile: ./configs/docker/node/Dockerfile.deploy
+      target: runner
+      args:
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-}
+    # Tag por versão (commit) — permite voltar para a imagem anterior sem rebuild (`make rollback`).
+    image: white-label-utility-list-front:${IMAGE_TAG:-latest}
+    networks:
+      - white-label-utility-list-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      white-label-utility-list-postgres:
+        condition: service_healthy
+      white-label-utility-list-migrate:
+        condition: service_completed_successfully
+
+  white-label-utility-list-server:
+    container_name: white-label-utility-list-server
+    restart: unless-stopped
+    build:
+      dockerfile: ./configs/docker/nginx/Dockerfile.deploy
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - ./configs/docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./configs/docker/nginx/conf/route.conf:/etc/nginx/conf.d/route.conf
+      - ./configs/docker/nginx/nginx-502-page.html:/nginx-502-page.html
+      - /etc/letsencrypt/:/etc/letsencrypt/
+    networks:
+      - white-label-utility-list-network
+    depends_on:
+      white-label-utility-list-front:
+        condition: service_healthy
+
+  white-label-utility-list-postgres:
+    container_name: white-label-utility-list-postgres
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - white-label-utility-list-postgres-data:/var/lib/postgresql/data
+    networks:
+      - white-label-utility-list-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  white-label-utility-list-network:
+    name: white-label-utility-list-network
+    driver: bridge
+
+volumes:
+  white-label-utility-list-postgres-data:
+    name: white-label-utility-list-postgres-data
