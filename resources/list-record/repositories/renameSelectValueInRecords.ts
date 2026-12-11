@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db, type DbExecutor } from '@/db/client';
 import { listFields, listRecords, objectFields } from '@/db/schema';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
@@ -22,6 +22,11 @@ export async function renameSelectValueInRecordsRepository(
       .filter(field => field.type === EListFieldType.OBJECT)
       .flatMap(field => subFields.filter(sub => sub.object_id === field.object_id).map(sub => [field.key, sub.key])),
   ];
+
+  await executor
+    .update(listFields)
+    .set({ default_value: newLabel })
+    .where(and(eq(listFields.type, EListFieldType.SELECT), eq(listFields.internal_list_id, listId), sql`${listFields.default_value} #>> '{}' = ${oldLabel}`));
 
   for (const path of paths) {
     const pgPath = `{${path.join(',')}}`;

@@ -228,6 +228,26 @@ const enUS = {
         mask: { label: 'Mask', placeholder: 'E.g.: 999.999.999-99', description: 'Optional. Use 9 for a digit, a for a letter and * for a letter or digit; other characters are fixed and are not saved.' },
         internalList: { label: 'List', placeholder: 'Choose a list' },
         object: { label: 'Object', placeholder: 'Choose an object' },
+        default: {
+          label: 'Default value',
+          description: 'Optional. Pre-filled when a record is created and can be changed.',
+          placeholder: 'Enter a default value',
+          selectPlaceholder: 'Choose a default value',
+          date: {
+            description: 'A fixed date or a date counted from the day the record is created.',
+            modes: { none: 'No default value', absolute: 'Fixed date', relative: 'Relative to the creation day' },
+            date: 'Default date',
+            amount: 'Amount',
+            amountDescription: 'Use 0 for the creation day itself.',
+            unit: 'Unit',
+            units: { day: 'Days later', week: 'Weeks later', month: 'Months later' },
+          },
+          validation: {
+            mask: 'The default value must fill the whole mask',
+            date: 'Choose the default date',
+            amount: 'Use a whole number from 0 to {{max}}',
+          },
+        },
         validation: {
           keyRequired: 'Key is required',
           keyFormat: 'Use only lowercase letters, numbers and "_"',
@@ -427,6 +447,10 @@ const enUS = {
       filters: 'Filters',
       filterPlaceholder: 'Choose the values',
       clearFilters: 'Clear',
+      granularity: { label: 'Group the date by', month: 'Month', year: 'Year' },
+      filterField: 'Choose a field',
+      addFilter: 'Add filter',
+      removeFilter: 'Remove filter',
     },
     total: 'Records',
     chartTypes: {

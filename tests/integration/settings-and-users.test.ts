@@ -209,6 +209,67 @@ describe('field masks', () => {
   });
 });
 
+describe('field default values', () => {
+  const create = (cookie: string, body: object) => createField(apiRequest('/api/settings/fields', { method: 'POST', cookie, body }));
+
+  it('validates the default against the field type and mask, and never keeps one on object fields', async () => {
+    const { cookie } = await asAdmin();
+    const [object] = await db.insert(objects).values({ key: 'pessoa', name: 'Pessoa' }).returning();
+
+    const relative = await create(cookie, { key: 'prazo', label: 'Prazo', type: 'date', default_value: { mode: 'relative', amount: 1, unit: 'month' } });
+    expect((await relative.json()).data.default_value).toEqual({ mode: 'relative', amount: 1, unit: 'month' });
+
+    const absolute = await create(cookie, { key: 'inicio', label: 'Início', type: 'date', default_value: { mode: 'absolute', date: '2026-02-01' } });
+    expect((await absolute.json()).data.default_value).toEqual({ mode: 'absolute', date: '2026-02-01' });
+
+    const cpf = await create(cookie, { key: 'cpf', label: 'CPF', type: 'text', mask: '999.999.999-99', default_value: '12345678901' });
+    expect((await cpf.json()).data.default_value).toBe('12345678901');
+
+    const objectField = await create(cookie, { key: 'pessoa', label: 'Pessoa', type: 'object', object_id: object.id, default_value: 'x' });
+    expect((await objectField.json()).data.default_value).toBeNull();
+
+    expect((await create(cookie, { key: 'd1', label: 'D', type: 'date', default_value: { mode: 'absolute', date: '2026-02-30' } })).status).toBe(422);
+    expect((await create(cookie, { key: 'd2', label: 'D', type: 'date', default_value: { mode: 'relative', amount: -1, unit: 'day' } })).status).toBe(422);
+    expect((await create(cookie, { key: 'd3', label: 'D', type: 'date', default_value: { mode: 'relative', amount: 1, unit: 'year' } })).status).toBe(422);
+    expect((await create(cookie, { key: 'n1', label: 'N', type: 'number', default_value: '10' })).status).toBe(422);
+    expect((await create(cookie, { key: 'c2', label: 'C', type: 'text', mask: '999', default_value: '12' })).status).toBe(422);
+  });
+
+  it('refuses a select default that is not an item of the list (exact label)', async () => {
+    const { cookie } = await asAdmin();
+    const [list] = await db.insert(internalLists).values({ key: 'status', name: 'Status' }).returning();
+    await db.insert(internalListItems).values({ list_id: list.id, label: 'Aberto' });
+
+    expect((await create(cookie, { key: 's1', label: 'S', type: 'select', internal_list_id: list.id, default_value: 'aberto' })).status).toBe(422);
+    expect((await create(cookie, { key: 's2', label: 'S', type: 'select', internal_list_id: list.id, default_value: 'Aberto' })).status).toBe(201);
+  });
+
+  it('drops the default when the type changes without a new one, and requires the type to send a default', async () => {
+    const { cookie } = await asAdmin();
+    const [field] = await db.insert(listFields).values({ key: 'qtd', label: 'Qtd', type: 'number', default_value: 5 }).returning();
+    const update = (body: object) => updateField(apiRequest(`/api/settings/fields/${field.id}`, { method: 'PUT', cookie, body }), routeParams({ id: String(field.id) }));
+
+    expect((await update({ default_value: 3 })).status).toBe(422);
+    expect((await (await update({ label: 'Quantidade' })).json()).data.default_value).toBe(5);
+    expect((await (await update({ type: 'text' })).json()).data.default_value).toBeNull();
+  });
+
+  it('renaming a list item also renames the select defaults that used it', async () => {
+    const { cookie } = await asAdmin();
+    const [list] = await db.insert(internalLists).values({ key: 'status', name: 'Status' }).returning();
+    const [item] = await db.insert(internalListItems).values({ list_id: list.id, label: 'Ativo' }).returning();
+    await db.insert(listFields).values({ key: 'status', label: 'Status', type: 'select', internal_list_id: list.id, default_value: 'Ativo' });
+
+    await updateItem(
+      apiRequest(`/api/settings/lists/${list.id}/items/${item.id}`, { method: 'PUT', cookie, body: { label: 'Em atividade' } }),
+      routeParams({ id: String(list.id), itemId: String(item.id) }),
+    );
+
+    const [field] = await db.select().from(listFields);
+    expect(field.default_value).toBe('Em atividade');
+  });
+});
+
 describe('admin user management', () => {
   it('an admin cannot delete their own account', async () => {
     const { cookie, user } = await asAdmin();

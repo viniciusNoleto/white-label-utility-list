@@ -4,16 +4,15 @@ import { msg } from '@/libs/api';
 import type { ApiMessage } from '@/shared/types/api';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import { isMaskedValueValid } from '@/shared/utils/mask';
+import { isValidIsoDate } from '@/shared/utils/fieldDefault';
 import { getListRecordValidationDataRepository } from '@/src/resources/list-record/repositories/getListRecordValidationData';
 
 export const MAX_RECORD_VALUES_BYTES = 64 * 1024;
 
-const MAX_LENGTH_BY_TYPE: Partial<Record<`${EListFieldType}`, number>> = {
+export const MAX_LENGTH_BY_TYPE: Partial<Record<`${EListFieldType}`, number>> = {
   [EListFieldType.TEXT]: 1000,
   [EListFieldType.LONG_TEXT]: 10000,
 };
-
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 type FieldDefinition = {
   key: string;
@@ -46,16 +45,6 @@ function invalidError(label: string): ApiMessage {
   return msg(`O valor do campo "${label}" é inválido.`, `El valor del campo "${label}" no es válido.`, `The value of field "${label}" is invalid.`);
 }
 
-function isValidDate(value: string) {
-  const match = DATE_PATTERN.exec(value);
-  if (!match) return false;
-
-  const [, year, month, day] = match.map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
 // Um select cujo item foi removido da lista, ou um texto gravado antes da máscara, continua aceito
 // se não mudou (`previous`); senão editar qualquer outro campo do registro passaria a falhar.
 function normalizeScalar(field: FieldDefinition, raw: unknown, itemsByList: Map<number, Set<string>>, previous: unknown): { value: unknown } | { error: ApiMessage } {
@@ -71,7 +60,7 @@ function normalizeScalar(field: FieldDefinition, raw: unknown, itemsByList: Map<
       return Number.isFinite(number) ? { value: number } : { error: invalidError(field.label) };
     }
     case EListFieldType.DATE:
-      return typeof raw === 'string' && isValidDate(raw) ? { value: raw } : { error: invalidError(field.label) };
+      return typeof raw === 'string' && isValidIsoDate(raw) ? { value: raw } : { error: invalidError(field.label) };
     case EListFieldType.SELECT: {
       if (typeof raw !== 'string') return { error: invalidError(field.label) };
 

@@ -3,7 +3,7 @@ import 'server-only';
 import { requireApiAdmin } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES } from '@/libs/api';
 import { isRateLimited, rateLimitResponse, READ_RATE_LIMIT } from '@/libs/rateLimiter';
-import { FIELD_REFERENCE_MESSAGES, KEY_PATTERN, LIST_FIELD_TYPES, parseOptionalId, parseOptionalMask } from '@/libs/settings';
+import { FIELD_REFERENCE_MESSAGES, KEY_PATTERN, LIST_FIELD_TYPES, parseFieldDefaultValue, parseOptionalId, parseOptionalMask } from '@/libs/settings';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import { getListFieldsRepository } from '@/src/resources/list-field/repositories/getListFields';
 import { createListFieldRepository } from '@/src/resources/list-field/repositories/createListField';
@@ -40,8 +40,13 @@ export async function POST(request: Request) {
     const internalListId = parseOptionalId(body?.internal_list_id);
     const objectId = parseOptionalId(body?.object_id);
     const mask = parseOptionalMask(body?.mask);
+    const fieldMask = type === EListFieldType.TEXT ? (mask || null) : null;
+    const defaultValue = parseFieldDefaultValue(body?.default_value, type, fieldMask);
 
-    if (!KEY_PATTERN.test(key) || !label || label.length > 150 || !LIST_FIELD_TYPES.includes(type) || internalListId === false || objectId === false || mask === false) {
+    if (
+      !KEY_PATTERN.test(key) || !label || label.length > 150 || !LIST_FIELD_TYPES.includes(type)
+      || internalListId === false || objectId === false || mask === false || defaultValue === false
+    ) {
       return jsonError(MESSAGES.invalidPayload, 422);
     }
 
@@ -50,7 +55,8 @@ export async function POST(request: Request) {
       label,
       type,
       required: !!body.required,
-      mask: type === EListFieldType.TEXT ? (mask ?? null) : null,
+      mask: fieldMask,
+      default_value: defaultValue ?? null,
       internal_list_id: type === EListFieldType.SELECT ? (internalListId ?? null) : null,
       object_id: type === EListFieldType.OBJECT ? (objectId ?? null) : null,
     });

@@ -18,6 +18,8 @@ import { createListFieldService } from '../services/createListField';
 import { EListFieldType } from '../enums/ListFieldType';
 import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
 import type { ObjectModel } from '@/src/resources/object/models/Object';
+import { FieldDefaultValueInputs } from '@/src/app/admin/settings/_components/FieldDefaultValueInputs';
+import { emptyFieldDefaultFormState, fieldDefaultSchemaShape, toFieldDefaultValue } from '@/src/app/admin/settings/_components/fieldDefaultForm';
 
 const TYPE_OPTIONS = Object.values(EListFieldType);
 
@@ -32,6 +34,7 @@ export function useCreateListFieldLogicData({ onSuccess }: { onSuccess: () => vo
     mask: yup.string().default('').trim().test('mask', t('admin.settings.fields.validation.maskInvalid'), value => !value || isValidMask(value)),
     internal_list_id: yup.number().default(null).nullable(),
     object_id: yup.number().default(null).nullable(),
+    ...fieldDefaultSchemaShape(t),
   }), [t]);
 
   const createListFieldValidatedFormState = useValidatedFormState<Record<string, any>>(createListFieldSchema as any);
@@ -49,6 +52,7 @@ export function useCreateListFieldLogicData({ onSuccess }: { onSuccess: () => vo
           mask: state.type === EListFieldType.TEXT ? (state.mask?.trim() || null) : null,
           internal_list_id: state.type === EListFieldType.SELECT ? state.internal_list_id : null,
           object_id: state.type === EListFieldType.OBJECT ? state.object_id : null,
+          default_value: toFieldDefaultValue(state.type, state),
         },
       });
     },
@@ -87,9 +91,20 @@ export function CreateListFieldLogicComponent({
   const { t } = useTranslation();
 
   const {
-    createListFieldValidatedFormState: { state, field: listFieldField, validate: validateListField },
+    createListFieldValidatedFormState: { state, setState: setListFieldState, field: listFieldField, validate: validateListField },
     createListFieldMutation: { mutate: createListField, isPending: createListFieldIsPending },
   } = logicData;
+
+  const typeField = listFieldField('type');
+  const internalListField = listFieldField('internal_list_id');
+
+  function changeType(type: string | null) {
+    setListFieldState(current => ({ ...current, type: type ?? current.type, ...emptyFieldDefaultFormState() }));
+  }
+
+  function changeInternalList(internalListId: string | number | null) {
+    setListFieldState(current => ({ ...current, internal_list_id: internalListId, default_text: '' }));
+  }
 
   async function submit() {
     if (!await validateListField()) return;
@@ -122,7 +137,8 @@ export function CreateListFieldLogicComponent({
         <FormSelect
           label={t('admin.settings.fields.type.label')}
           data={TYPE_OPTIONS.map(value => ({ value, label: t(`admin.settings.fields.types.${value}`) }))}
-          {...listFieldField('type')}
+          {...typeField}
+          onChange={changeType}
           clearable={false}
           required
           className="col-span-12"
@@ -153,7 +169,8 @@ export function CreateListFieldLogicComponent({
             data={internalLists}
             valueField="id"
             labelField="name"
-            {...listFieldField('internal_list_id')}
+            {...internalListField}
+            onChange={changeInternalList}
             required
             className="col-span-12"
           />
@@ -171,6 +188,15 @@ export function CreateListFieldLogicComponent({
             className="col-span-12"
           />
         ) : null}
+
+        <FieldDefaultValueInputs
+          type={(state as any).type}
+          mask={(state as any).mask ?? ''}
+          internalListId={(state as any).internal_list_id}
+          dateMode={(state as any).default_date_mode}
+          internalLists={internalLists}
+          field={listFieldField as any}
+        />
       </div>
 
       <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">

@@ -10,7 +10,7 @@ export type ListRecordsSummaryQuery = {
   filters: ListRecordsSummaryFilter[];
 };
 
-const SUMMARY_PATH_PATTERN = /^[a-z0-9_]{1,100}(\.[a-z0-9_]{1,100})?$/;
+const SUMMARY_PATH_PATTERN = /^[a-z0-9_]{1,100}(\.[a-z0-9_]{1,100})?(:(month|year))?$/;
 
 export const MAX_SUMMARY_GROUP_BY = 3;
 const MAX_SUMMARY_FILTERS = 20;

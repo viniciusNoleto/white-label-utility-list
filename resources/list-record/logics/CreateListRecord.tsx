@@ -9,13 +9,23 @@ import { FormButton } from '@/src/components/form/Button';
 import { useValidatedFormState } from '@/src/utils/state';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { DynamicRecordFields } from '@/src/app/(protected)/list/_components/DynamicRecordFields';
-import { buildListRecordSchema, normalizeListRecordValues } from '@/src/app/(protected)/list/_components/dynamicSchema';
+import { applyListRecordDefaults, buildListRecordSchema, normalizeListRecordValues } from '@/src/app/(protected)/list/_components/dynamicSchema';
 import { createListRecordService } from '../services/createListRecord';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
 import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
 import type { ObjectModel } from '@/src/resources/object/models/Object';
 
-export function useCreateListRecordLogicData({ fields, objects, onSuccess }: { fields: IListField[]; objects: ObjectModel[]; onSuccess: () => void }) {
+export function useCreateListRecordLogicData({
+  fields,
+  objects,
+  internalLists,
+  onSuccess,
+}: {
+  fields: IListField[];
+  objects: ObjectModel[];
+  internalLists: InternalList[];
+  onSuccess: () => void;
+}) {
   const { t, i18n } = useTranslation();
 
   const createListRecordSchema = useMemo(() => buildListRecordSchema(fields, objects, t), [fields, objects, t]);
@@ -40,7 +50,7 @@ export function useCreateListRecordLogicData({ fields, objects, onSuccess }: { f
   });
 
   function createListRecordReset() {
-    createListRecordValidatedFormState.setState(createListRecordSchema.getDefault() as any);
+    createListRecordValidatedFormState.setState(applyListRecordDefaults(createListRecordSchema.getDefault(), fields, internalLists, new Date()) as any);
     createListRecordValidatedFormState.setErrors({});
   }
 

@@ -3,7 +3,8 @@ import 'server-only';
 import { requireApiAdmin } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
 import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
-import { FIELD_REFERENCE_MESSAGES, LIST_FIELD_TYPES, NOTHING_TO_UPDATE, parseOptionalId, parseOptionalMask } from '@/libs/settings';
+import { FIELD_REFERENCE_MESSAGES, LIST_FIELD_TYPES, NOTHING_TO_UPDATE, parseFieldDefaultValue, parseOptionalId, parseOptionalMask } from '@/libs/settings';
+import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import { updateListFieldRepository, type UpdateListFieldPatch } from '@/src/resources/list-field/repositories/updateListField';
 import { deleteListFieldRepository } from '@/src/resources/list-field/repositories/deleteListField';
 
@@ -37,6 +38,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       const mask = parseOptionalMask(body.mask);
       if (mask === false) return jsonError(MESSAGES.invalidPayload, 422);
       patch.mask = mask ?? null;
+    }
+    // Validar o padrão exige saber o tipo (e a máscara) que o campo terá: por isso ele só vem junto do `type`.
+    if (body.default_value !== undefined) {
+      if (patch.type === undefined) return jsonError(MESSAGES.invalidPayload, 422);
+
+      const defaultValue = parseFieldDefaultValue(body.default_value, patch.type, patch.type === EListFieldType.TEXT ? (patch.mask ?? null) : null);
+      if (defaultValue === false) return jsonError(MESSAGES.invalidPayload, 422);
+      patch.default_value = defaultValue ?? null;
     }
     if (body.internal_list_id !== undefined) {
       const internalListId = parseOptionalId(body.internal_list_id);

@@ -9,9 +9,14 @@ import type { ListFieldRow } from './getListFields';
 export type CreateListFieldResult = { ok: true; field: ListFieldRow } | { ok: false; reason: 'key_taken' | FieldReferenceError };
 
 export async function createListFieldRepository(
-  values: Pick<ListFieldRow, 'key' | 'label' | 'type' | 'required' | 'mask' | 'internal_list_id' | 'object_id'>,
+  values: Pick<ListFieldRow, 'key' | 'label' | 'type' | 'required' | 'mask' | 'default_value' | 'internal_list_id' | 'object_id'>,
 ): Promise<CreateListFieldResult> {
-  const referenceError = await checkFieldReferencesRepository({ type: values.type, internalListId: values.internal_list_id, objectId: values.object_id });
+  const referenceError = await checkFieldReferencesRepository({
+    type: values.type,
+    internalListId: values.internal_list_id,
+    objectId: values.object_id,
+    defaultValue: values.default_value,
+  });
   if (referenceError) return { ok: false, reason: referenceError };
 
   const [existing] = await db.select({ id: listFields.id }).from(listFields).where(eq(listFields.key, values.key)).limit(1);

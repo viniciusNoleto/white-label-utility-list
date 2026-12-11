@@ -71,6 +71,13 @@
       "when": 1797006625159,
       "tag": "0009_add_column_template",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797021508974,
+      "tag": "0010_add_field_default_value",
+      "breakpoints": true
     }
   ]
 }

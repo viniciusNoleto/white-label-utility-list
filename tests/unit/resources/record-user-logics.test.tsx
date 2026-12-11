@@ -12,7 +12,7 @@ import { useDeleteListRecordLogicData, DeleteListRecordLogicComponent } from '@/
 import { useExportListRecordsLogicData, ExportListRecordsLogicComponent } from '@/src/resources/list-record/logics/ExportListRecords';
 import { useApproveUserLogicData, ApproveUserLogicButton } from '@/src/resources/user/logics/ApproveUser';
 import { useRejectUserLogicData, RejectUserLogicComponent } from '@/src/resources/user/logics/RejectUser';
-import { buildListRecordSchema, normalizeListRecordValues } from '@/src/app/(protected)/list/_components/dynamicSchema';
+import { applyListRecordDefaults, buildListRecordSchema, normalizeListRecordValues } from '@/src/app/(protected)/list/_components/dynamicSchema';
 import { formatColumnValue } from '@/src/app/(protected)/list/_components/formatColumnValue';
 import { createListRecordService } from '@/src/resources/list-record/services/createListRecord';
 import { updateListRecordService } from '@/src/resources/list-record/services/updateListRecord';
@@ -64,7 +64,7 @@ const fields = [
 const t = ((key: string, opts?: any) => `${key}:${opts?.label ?? ''}`) as any;
 
 function CreateHarness({ onSuccess }: { onSuccess: () => void }) {
-  const logicData = useCreateListRecordLogicData({ fields, objects, onSuccess });
+  const logicData = useCreateListRecordLogicData({ fields, objects, internalLists, onSuccess });
 
   useEffect(() => {
     logicData.createListRecordReset();
@@ -177,6 +177,28 @@ describe('dynamicSchema', () => {
 
     expect(normalizeListRecordValues(optionalObject, objects, { p: { nome: '' }, q: { nome: '' } })).toEqual({ p: null, q: { nome: '' } });
     expect(normalizeListRecordValues(optionalObject, objects, { p: { nome: 'Ana' } })).toEqual({ p: { nome: 'Ana' } });
+  });
+});
+
+describe('applyListRecordDefaults', () => {
+  it('prefills defaults, resolving relative dates from today and skipping select items that no longer exist', () => {
+    const withDefaults = [
+      field({ key: 'titulo', type: 'text', default_value: 'Novo' }),
+      field({ key: 'prazo', type: 'date', default_value: { mode: 'relative', amount: 1, unit: 'week' } }),
+      field({ key: 'qtd', type: 'number', default_value: 0 }),
+      field({ key: 'situacao', type: 'select', internal_list_id: 10, default_value: 'Aberto' }),
+      field({ key: 'resp', type: 'select', internal_list_id: 11, default_value: 'Removido' }),
+      field({ key: 'obs', type: 'text', default_value: null }),
+    ] as any;
+
+    expect(applyListRecordDefaults({ titulo: '', prazo: '', qtd: null, situacao: '', resp: '', obs: '' }, withDefaults, internalLists, new Date(2026, 0, 1))).toEqual({
+      titulo: 'Novo',
+      prazo: '2026-01-08',
+      qtd: 0,
+      situacao: 'Aberto',
+      resp: '',
+      obs: '',
+    });
   });
 });
 

@@ -19,6 +19,7 @@ import { useCreateListFieldLogicData, CreateListFieldLogicComponent } from '@/sr
 import { useUpdateListFieldLogicData, UpdateListFieldLogicComponent } from '@/src/resources/list-field/logics/UpdateListField';
 import { useDeleteListFieldLogicData, DeleteListFieldLogicComponent } from '@/src/resources/list-field/logics/DeleteListField';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
+import { toFieldDefaultFormState } from './fieldDefaultForm';
 
 export function FieldsSection() {
   const { t, i18n } = useTranslation();
@@ -135,7 +136,7 @@ export function FieldsSection() {
 
   function openUpdate(field: IListField) {
     setEditingField(field);
-    updateListFieldLogicData.updateListFieldValidatedFormState.setState({ ...field, mask: field.mask ?? '' } as any);
+    updateListFieldLogicData.updateListFieldValidatedFormState.setState({ ...field, mask: field.mask ?? '', ...toFieldDefaultFormState(field) } as any);
     setUpdateOpen(true);
   }
 

@@ -7,9 +7,9 @@ import { parseListRecordsSummaryQuery } from '@/libs/list-records-summary';
 import { getListRecordsSummaryRepository } from '@/src/resources/list-record/repositories/getListRecordsSummary';
 
 const INVALID_SUMMARY_FIELD = msg(
-  'Só é possível agrupar e filtrar por campos de seleção.',
-  'Solo se puede agrupar y filtrar por campos de selección.',
-  'You can only group and filter by select fields.',
+  'Só é possível agrupar e filtrar por campos de seleção ou de data (por mês ou ano).',
+  'Solo se puede agrupar y filtrar por campos de selección o de fecha (por mes o año).',
+  'You can only group and filter by select fields or date fields (by month or year).',
 );
 
 export async function GET(request: Request) {

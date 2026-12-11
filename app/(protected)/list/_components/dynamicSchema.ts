@@ -4,6 +4,8 @@ import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
 import type { ObjectModel, IObjectField } from '@/src/resources/object/models/Object';
 import { isMaskedValueValid } from '@/src/shared/utils/mask';
+import { resolveFieldDefaultValue } from '@/src/shared/utils/fieldDefault';
+import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
 
 function isObjectFieldFilled(value: any) {
   return value !== undefined && value !== null && value !== '';
@@ -96,4 +98,23 @@ export function buildListRecordSchema(fields: IListField[], objects: ObjectModel
   });
 
   return yup.object(shape);
+}
+
+// Um item removido da lista depois de virar padrão não pré-preenche: o servidor recusaria o registro.
+export function applyListRecordDefaults(values: Record<string, any>, fields: IListField[], internalLists: InternalList[], today: Date) {
+  const withDefaults = { ...values };
+
+  fields.forEach((field) => {
+    const value = resolveFieldDefaultValue(field.type, field.default_value, today);
+    if (value === null) return;
+
+    if (field.type === EListFieldType.SELECT) {
+      const items = internalLists.find(list => list.id === field.internal_list_id)?.items ?? [];
+      if (!items.some(item => item.label === value)) return;
+    }
+
+    withDefaults[field.key] = value;
+  });
+
+  return withDefaults;
 }

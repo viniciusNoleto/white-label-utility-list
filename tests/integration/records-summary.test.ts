@@ -75,6 +75,41 @@ describe('GET /api/list-records/summary', () => {
     expect((await get(cookie, { group_by: ['status', 'status'] })).status).toBe(422);
   });
 
+  it('groups and filters date fields by month or year, but never by the exact day', async () => {
+    const { cookie } = await createAuthenticated({ role: 'admin' });
+    await db.insert(listFields).values({ key: 'prazo', label: 'Prazo', type: 'date', position: 0 });
+    await db.insert(listRecords).values([
+      { values: { prazo: '2026-01-10' } },
+      { values: { prazo: '2026-01-25' } },
+      { values: { prazo: '2026-03-02' } },
+      { values: { prazo: '2025-12-31' } },
+      { values: { prazo: '' } },
+    ]);
+
+    expect((await get(cookie, { group_by: ['prazo:month'] })).body.data.groups).toEqual([
+      { values: ['2026-01'], count: 2 },
+      { values: [''], count: 1 },
+      { values: ['2025-12'], count: 1 },
+      { values: ['2026-03'], count: 1 },
+    ]);
+
+    const byYear = await get(cookie, { group_by: ['prazo:year'], filters: [{ path: 'prazo:month', values: ['2026-01', '2025-12'] }] });
+    expect(byYear.body.data.groups).toEqual([
+      { values: ['2026'], count: 2 },
+      { values: ['2025'], count: 1 },
+    ]);
+
+    expect((await get(cookie, { group_by: ['prazo'] })).status).toBe(422);
+    expect((await get(cookie, { group_by: ['prazo:day'] })).status).toBe(422);
+  });
+
+  it('rejects a month or year granularity on a non-date field (422)', async () => {
+    const { cookie } = await createAuthenticated({ role: 'admin' });
+    await seed();
+
+    expect((await get(cookie, { group_by: ['status:month'] })).status).toBe(422);
+  });
+
   it('is admin only (403)', async () => {
     const { cookie } = await createAuthenticated();
 

@@ -230,6 +230,26 @@ const esMX = {
         mask: { label: 'Máscara', placeholder: 'Ej.: 999.999.999-99', description: 'Opcional. Usa 9 para dígito, a para letra y * para letra o dígito; los demás caracteres son fijos y no se guardan.' },
         internalList: { label: 'Lista', placeholder: 'Elige una lista' },
         object: { label: 'Objeto', placeholder: 'Elige un objeto' },
+        default: {
+          label: 'Valor predeterminado',
+          description: 'Opcional. Ya viene lleno al crear un registro y se puede cambiar.',
+          placeholder: 'Escribe un valor predeterminado',
+          selectPlaceholder: 'Elige un valor predeterminado',
+          date: {
+            description: 'Una fecha fija o una fecha contada a partir del día en que se crea el registro.',
+            modes: { none: 'Sin valor predeterminado', absolute: 'Fecha fija', relative: 'Relativa al día de creación' },
+            date: 'Fecha predeterminada',
+            amount: 'Cantidad',
+            amountDescription: 'Usa 0 para el mismo día de creación.',
+            unit: 'Unidad',
+            units: { day: 'Días después', week: 'Semanas después', month: 'Meses después' },
+          },
+          validation: {
+            mask: 'El valor predeterminado debe seguir la máscara por completo',
+            date: 'Elige la fecha predeterminada',
+            amount: 'Usa un número entero de 0 a {{max}}',
+          },
+        },
         validation: {
           keyRequired: 'La clave es obligatoria',
           keyFormat: 'Usa solo letras minúsculas, números y "_"',
@@ -429,6 +449,10 @@ const esMX = {
       filters: 'Filtros',
       filterPlaceholder: 'Elige los valores',
       clearFilters: 'Limpiar',
+      granularity: { label: 'Agrupar la fecha por', month: 'Mes', year: 'Año' },
+      filterField: 'Elige un campo',
+      addFilter: 'Agregar filtro',
+      removeFilter: 'Quitar filtro',
     },
     total: 'Registros',
     chartTypes: {

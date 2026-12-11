@@ -1,0 +1,1 @@
+ALTER TABLE "list_fields" ADD COLUMN "default_value" jsonb;

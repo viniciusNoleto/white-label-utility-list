@@ -210,6 +210,7 @@ function ListViewContent() {
   const createListRecordLogicData = useCreateListRecordLogicData({
     fields,
     objects,
+    internalLists,
     onSuccess: () => {
       recordsRefetch();
       setCreateOpen(false);

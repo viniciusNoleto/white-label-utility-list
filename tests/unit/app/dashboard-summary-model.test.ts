@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ListRecordsSummary } from '@/src/resources/list-record/models/ListRecordsSummary';
-import { buildChartModel, buildCrossTable, buildDonutModel, formatShare, getDefaultGroupBy, shareOf, type SummaryField } from '@/src/app/admin/dashboard/_components/summaryModel';
+import { buildChartModel, buildCrossTable, buildDonutModel, formatShare, formatSummaryValue, resolveSummaryField, shareOf, type SummaryField } from '@/src/app/admin/dashboard/_components/summaryModel';
 
-const labels = { emptyValue: 'Sem valor', others: 'Outros', count: 'Total' };
+const labels = { emptyValue: 'Sem valor', others: 'Outros', count: 'Total', locale: 'pt-BR' };
 
 const item = (label: string, position: number, color: string | null = null) => ({ id: position, list_id: 1, label, position, color }) as SummaryField['items'][number];
 
-const owner: SummaryField = { path: 'owner', label: 'Owner', items: [item('Ana', 0), item('Bia', 1)] };
-const status: SummaryField = { path: 'status', label: 'Status', items: [item('Open', 0, 'green'), item('Closed', 1, 'red')] };
-const city: SummaryField = { path: 'p.city', label: 'City', items: Array.from({ length: 10 }, (_, index) => item(`C${index}`, index)) };
+const owner: SummaryField = { path: 'owner', label: 'Owner', fieldPath: 'owner', fieldLabel: 'Owner', date: false, items: [item('Ana', 0), item('Bia', 1)], badge: false, granularity: null };
+const status: SummaryField = { path: 'status', label: 'Status', fieldPath: 'status', fieldLabel: 'Status', date: false, items: [item('Open', 0, 'green'), item('Closed', 1, 'red')], badge: true, granularity: null };
+const city: SummaryField = { path: 'p.city', label: 'City', fieldPath: 'p.city', fieldLabel: 'City', date: false, items: Array.from({ length: 10 }, (_, index) => item(`C${index}`, index)), badge: false, granularity: null };
+
+const due: SummaryField = { path: 'due', label: 'Due', fieldPath: 'due', fieldLabel: 'Due', items: [], badge: false, date: true, granularity: null };
+const granularityLabels = { month: 'mês', year: 'ano' };
+const dueMonth = resolveSummaryField('due:month', new Map([['due', due]]), granularityLabels)!;
 
 const summary = (groups: [string[], number][]) => new ListRecordsSummary({
   total: groups.reduce((sum, [, count]) => sum + count, 0),
@@ -26,6 +30,18 @@ describe('dashboard summary model', () => {
     ]);
     expect(model.facets[0].categories.map(category => [category.label, category.total])).toEqual([['Ana', 5], ['Bia', 1]]);
     expect(model.maxTotal).toBe(5);
+  });
+
+  it('paints each bar with its badge color when grouping by a single badge field', () => {
+    const model = buildChartModel(summary([[['Open'], 3], [['Closed'], 2], [[''], 1]]), [status], labels);
+
+    expect(model.series).toEqual([]);
+    expect(model.facets[0].categories.map(category => [category.label, category.segments.map(segment => segment.series.color)])).toEqual([
+      ['Open', ['var(--mantine-color-green-6)']],
+      ['Closed', ['var(--mantine-color-red-6)']],
+      ['Sem valor', ['var(--viz-empty)']],
+    ]);
+    expect(buildChartModel(summary([[['Ana'], 1]]), [owner], labels).facets[0].categories[0].segments[0].series.color).toBe('var(--viz-1)');
   });
 
   it('folds past 8 colored values into "Outros", but not on the heatmap', () => {
@@ -63,9 +79,25 @@ describe('dashboard summary model', () => {
     expect(donut.facets[0].slices.map(slice => [slice.series.label, slice.count])).toEqual([['Open', 3], ['Closed', 1]]);
   });
 
-  it('defaults to the first field plus the one with the fewest values as colors', () => {
-    expect(getDefaultGroupBy([owner, city, status])).toEqual(['owner', 'status']);
-    expect(getDefaultGroupBy([])).toEqual([]);
+  it('orders month buckets chronologically, formats them in the locale and colors them without a list', () => {
+    const model = buildChartModel(summary([[['2026-03', 'Open'], 5], [['2025-12', 'Open'], 1], [['', 'Closed'], 2], [['2026-01', 'Closed'], 3]]), [dueMonth, status], labels);
+
+    expect(model.facets[0].categories.map(category => category.value)).toEqual(['2025-12', '2026-01', '2026-03', '']);
+    expect(model.facets[0].categories[0].label).toBe(new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2025, 11, 1))));
+
+    const byStatusThenMonth = buildChartModel(summary([[['Open', '2026-03'], 5], [['Open', '2025-12'], 1]]), [status, dueMonth], labels);
+    expect(byStatusThenMonth.series.map(series => series.color)).toEqual(['var(--viz-1)', 'var(--viz-2)']);
+    expect(formatSummaryValue(dueMonth, '', labels)).toBe('Sem valor');
+  });
+
+  it('resolves date fields only with a month or year, and select fields only without one', () => {
+    const fieldsByPath = new Map([['due', due], ['status', status]]);
+
+    expect(dueMonth).toMatchObject({ path: 'due:month', label: 'Due (mês)', fieldLabel: 'Due', granularity: 'month' });
+    expect(resolveSummaryField('due', fieldsByPath, granularityLabels)).toBeNull();
+    expect(resolveSummaryField('due:day', fieldsByPath, granularityLabels)).toBeNull();
+    expect(resolveSummaryField('status:year', fieldsByPath, granularityLabels)).toBeNull();
+    expect(resolveSummaryField('status', fieldsByPath, granularityLabels)).toBe(status);
   });
 
   it('formats shares without dividing by zero or hiding tiny values as 0%', () => {

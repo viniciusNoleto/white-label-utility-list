@@ -230,6 +230,26 @@ const ptBR = {
         mask: { label: 'Máscara', placeholder: 'Ex.: 999.999.999-99', description: 'Opcional. Use 9 para dígito, a para letra e * para letra ou dígito; os demais caracteres são fixos e não são salvos.' },
         internalList: { label: 'Lista', placeholder: 'Escolha uma lista' },
         object: { label: 'Objeto', placeholder: 'Escolha um objeto' },
+        default: {
+          label: 'Valor padrão',
+          description: 'Opcional. Já vem preenchido ao criar um registro e pode ser alterado.',
+          placeholder: 'Escreva um valor padrão',
+          selectPlaceholder: 'Escolha um valor padrão',
+          date: {
+            description: 'Uma data fixa ou uma data contada a partir do dia em que o registro é criado.',
+            modes: { none: 'Sem valor padrão', absolute: 'Data fixa', relative: 'Relativa ao dia da criação' },
+            date: 'Data padrão',
+            amount: 'Quantidade',
+            amountDescription: 'Use 0 para o próprio dia da criação.',
+            unit: 'Unidade',
+            units: { day: 'Dias depois', week: 'Semanas depois', month: 'Meses depois' },
+          },
+          validation: {
+            mask: 'O valor padrão precisa seguir a máscara por completo',
+            date: 'Escolha a data padrão',
+            amount: 'Use um número inteiro de 0 a {{max}}',
+          },
+        },
         validation: {
           keyRequired: 'Chave é obrigatória',
           keyFormat: 'Use apenas letras minúsculas, números e "_"',
@@ -429,6 +449,10 @@ const ptBR = {
       filters: 'Filtros',
       filterPlaceholder: 'Escolha os valores',
       clearFilters: 'Limpar',
+      granularity: { label: 'Agrupar a data por', month: 'Mês', year: 'Ano' },
+      filterField: 'Escolha um campo',
+      addFilter: 'Adicionar filtro',
+      removeFilter: 'Remover filtro',
     },
     total: 'Registros',
     chartTypes: {

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ListRecordsSummary } from '@/src/resources/list-record/models/ListRecordsSummary';
 import type { ChartType } from './chartType';
-import { formatShare, shareOf, type CrossTable, type SummaryField, type SummaryHighlight, type SummaryLabels } from './summaryModel';
+import { formatShare, formatSummaryValue, shareOf, type CrossTable, type SummaryField, type SummaryHighlight, type SummaryLabels } from './summaryModel';
 
 export type ReportFormat = 'pdf' | 'xlsx';
 
@@ -111,7 +111,7 @@ export async function downloadDashboardReportWorkbook({ content, request, author
 
   for (const group of content.summary.groups) {
     combinations.addRow([
-      ...group.values.map(value => value === '' ? content.labels.emptyValue : value),
+      ...group.values.map((value, index) => formatSummaryValue(content.fields[index], value, content.labels)),
       group.count,
       shareOf(group.count, content.summary.total),
     ]);

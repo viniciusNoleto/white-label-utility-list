@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { Suspense, useCallback, useMemo, useState } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Modal } from '@mantine/core';
 import { Icon } from '@iconify/react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,19 @@ import { cn } from '@/src/libs/utils';
 import { getListConfigService, GET_LIST_CONFIG_KEY } from '@/src/resources/list-config/services/getListConfig';
 import { getListRecordsSummaryService, GET_LIST_RECORDS_SUMMARY_KEY, type GetListRecordsSummaryServiceQuery } from '@/src/resources/list-record/services/getListRecordsSummary';
 import { useGenerateListRecordsReportLogicData, GenerateListRecordsReportLogicComponent } from '@/src/resources/list-record/logics/GenerateListRecordsReport';
-import { buildCrossTable, formatShare, getDefaultGroupBy, getDistinctValueCounts, getSummaryFields, getSummaryHighlights } from './_components/summaryModel';
+import {
+  buildCrossTable,
+  createSummaryFilterRow,
+  formatShare,
+  formatSummaryValue,
+  getDistinctValueCounts,
+  getSummaryFields,
+  getSummaryHighlights,
+  resolveSummaryField,
+  type SummaryField,
+  type SummaryFilterRow,
+  type SummaryLabels,
+} from './_components/summaryModel';
 import { CHART_TYPES, resolveChartType, type ChartType } from './_components/chartType';
 import { formatFieldList, type DashboardReportContent, type DashboardReportRequest } from './_components/report';
 import { AnalysisPanel } from './_components/AnalysisPanel';
@@ -23,8 +36,41 @@ import { SummaryChart } from './_components/SummaryChart';
 import { SummaryCrossTable } from './_components/SummaryCrossTable';
 import { ReportDocument } from './_components/ReportDocument';
 
+function parseGroupByParam(raw: string | null): string[] {
+  if (!raw) return [];
+
+  return [...new Set(raw.split(',').filter(Boolean))];
+}
+
+function parseFiltersParam(raw: string | null): SummaryFilterRow[] {
+  if (!raw) return [];
+
+  try {
+    const parsed = JSON.parse(raw);
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+
+    return Object.entries(parsed)
+      .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
+      .map(([path, values]) => createSummaryFilterRow(path, values.filter((value): value is string => typeof value === 'string')));
+  } catch {
+    return [];
+  }
+}
+
 export function AdminDashboardView({ author }: { author: string }) {
+  return (
+    <Suspense fallback={null}>
+      <AdminDashboardViewContent author={author} />
+    </Suspense>
+  );
+}
+
+function AdminDashboardViewContent({ author }: { author: string }) {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const { data: configData } = useQuery({
     queryKey: GET_LIST_CONFIG_KEY,
@@ -33,25 +79,32 @@ export function AdminDashboardView({ author }: { author: string }) {
   });
 
   const summaryFields = useMemo(() => getSummaryFields(configData?.data), [configData]);
-  const summaryFieldsByPath = useMemo(() => new Map(summaryFields.map(field => [field.path, field])), [summaryFields]);
+  const summaryFieldsByPath = useMemo(() => new Map(summaryFields.map(field => [field.fieldPath, field])), [summaryFields]);
 
-  const [groupBy, setGroupBy] = useState<string[]>(() => getDefaultGroupBy(summaryFields));
-  const [filters, setFilters] = useState<Record<string, string[]>>({});
+  const resolveField = useCallback((path: string) => resolveSummaryField(path, summaryFieldsByPath, {
+    month: t('dashboard.builder.granularity.month'),
+    year: t('dashboard.builder.granularity.year'),
+  }), [summaryFieldsByPath, t]);
+
+  const [groupBy, setGroupBy] = useState<string[]>(() => parseGroupByParam(searchParams.get('group_by')));
+  const [filterRows, setFilterRows] = useState<SummaryFilterRow[]>(() => parseFiltersParam(searchParams.get('filters')));
   const [chartTypeChoice, setChartTypeChoice] = useState<ChartType>('bar');
   const [percent, setPercent] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportRequest, setReportRequest] = useState<DashboardReportRequest | null>(null);
 
-  const groupFields = useMemo(() => groupBy.flatMap(path => summaryFieldsByPath.get(path) ?? []), [groupBy, summaryFieldsByPath]);
+  const groupFields = useMemo(() => groupBy.flatMap(path => resolveField(path) ?? []), [groupBy, resolveField]);
+
+  const resolvedFilterRows = useMemo(() => filterRows.map(row => ({ row, field: row.path ? resolveField(row.path) : null })), [filterRows, resolveField]);
 
   const activeFilters = useMemo(
-    () => Object.entries(filters).filter(([path, values]) => summaryFieldsByPath.has(path) && values.length > 0),
-    [filters, summaryFieldsByPath],
+    () => resolvedFilterRows.filter((item): item is { row: SummaryFilterRow; field: SummaryField } => !!item.field && item.row.values.length > 0),
+    [resolvedFilterRows],
   );
 
   const query = useMemo((): GetListRecordsSummaryServiceQuery => ({
     group_by: groupFields.map(field => field.path),
-    filters: activeFilters.map(([path, values]) => ({ path, values })),
+    filters: activeFilters.map(({ row }) => ({ path: row.path, values: row.values })),
   }), [groupFields, activeFilters]);
 
   const { data: summaryData, isFetching: summaryIsFetching, isPreviousData: summaryIsPreviousData } = useQuery({
@@ -68,14 +121,40 @@ export function AdminDashboardView({ author }: { author: string }) {
   const chartType = resolveChartType(chartTypeChoice, resultFields.length);
   const hasData = !!summary && summary.total > 0 && resultFields.length > 0;
 
-  const labels = useMemo(() => ({
+  const labels = useMemo((): SummaryLabels => ({
     emptyValue: t('dashboard.chart.emptyValue'),
     others: t('dashboard.chart.others'),
     count: t('dashboard.table.total'),
-  }), [t]);
+    locale: i18n.language,
+  }), [t, i18n.language]);
+
+  const dateFilterFields = useMemo(
+    () => [...new Map(resolvedFilterRows.flatMap(({ field }) => field?.date ? [[field.path, field] as const] : [])).values()],
+    [resolvedFilterRows],
+  );
+
+  const dateValuesQueries = useQueries({
+    queries: dateFilterFields.map((field) => {
+      const dateValuesQuery = { group_by: [field.path] };
+
+      return {
+        queryKey: GET_LIST_RECORDS_SUMMARY_KEY(dateValuesQuery),
+        queryFn: ({ signal }: { signal?: AbortSignal }) => getListRecordsSummaryService({ signal, query: dateValuesQuery }),
+      };
+    }),
+  });
+
+  const filterOptions = useMemo(() => Object.fromEntries([
+    ...summaryFields.filter(field => !field.date).map(field => [field.path, field.items.map(item => ({ value: item.label, label: item.label }))]),
+    ...dateFilterFields.map((field, index) => {
+      const dateValues = dateValuesQueries[index]?.data?.data.groups.flatMap(group => group.values[0] || []) ?? [];
+
+      return [field.path, [...dateValues].sort().reverse().map(value => ({ value, label: formatSummaryValue(field, value, labels) }))];
+    }),
+  ]), [summaryFields, dateFilterFields, dateValuesQueries, labels]);
 
   const crossTable = useMemo(() => summary && resultFields.length > 0 ? buildCrossTable(summary, resultFields, labels) : null, [summary, resultFields, labels]);
-  const highlights = useMemo(() => summary && resultFields.length > 0 ? getSummaryHighlights(summary, labels) : [], [summary, resultFields, labels]);
+  const highlights = useMemo(() => summary && resultFields.length > 0 ? getSummaryHighlights(summary, resultFields, labels) : [], [summary, resultFields, labels]);
   const distinct = useMemo(
     () => summary ? getDistinctValueCounts(summary, resultFields).map(({ field, count }) => ({ label: field.label, count })) : [],
     [summary, resultFields],
@@ -92,14 +171,14 @@ export function AdminDashboardView({ author }: { author: string }) {
       summary,
       fields: resultFields,
       labels,
-      filters: activeFilters.map(([path, values]) => ({ label: summaryFieldsByPath.get(path)!.label, values })),
+      filters: activeFilters.map(({ row, field }) => ({ label: field.label, values: row.values.map(value => formatSummaryValue(field, value, labels)) })),
       distinct,
       highlights,
       crossTable,
       chartType,
       percent,
     }
-    : null, [summary, crossTable, hasData, resultFields, labels, activeFilters, summaryFieldsByPath, distinct, highlights, chartType, percent]);
+    : null, [summary, crossTable, hasData, resultFields, labels, activeFilters, distinct, highlights, chartType, percent]);
 
   const generateListRecordsReportLogicData = useGenerateListRecordsReportLogicData({
     content: reportContent,
@@ -109,6 +188,30 @@ export function AdminDashboardView({ author }: { author: string }) {
   });
 
   const clearReportRequest = useCallback(() => setReportRequest(null), []);
+
+  function updateQueryParams(nextGroupBy: string[], nextFilterRows: SummaryFilterRow[]) {
+    const params = new URLSearchParams();
+
+    if (nextGroupBy.length > 0) params.set('group_by', nextGroupBy.join(','));
+
+    const activeNextFilters = Object.fromEntries(nextFilterRows.filter(row => row.path && row.values.length > 0).map(row => [row.path, row.values]));
+
+    if (Object.keys(activeNextFilters).length > 0) params.set('filters', JSON.stringify(activeNextFilters));
+
+    const queryString = params.toString();
+
+    router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
+  }
+
+  function changeGroupBy(nextGroupBy: string[]) {
+    setGroupBy(nextGroupBy);
+    updateQueryParams(nextGroupBy, filterRows);
+  }
+
+  function changeFilterRows(nextFilterRows: SummaryFilterRow[]) {
+    setFilterRows(nextFilterRows);
+    updateQueryParams(groupBy, nextFilterRows);
+  }
 
   function openReport() {
     generateListRecordsReportLogicData.generateListRecordsReportReset();
@@ -136,9 +239,10 @@ export function AdminDashboardView({ author }: { author: string }) {
         <AnalysisPanel
           fields={summaryFields}
           groupFields={groupFields}
-          onGroupByChange={setGroupBy}
-          filters={filters}
-          onFiltersChange={setFilters}
+          onGroupByChange={changeGroupBy}
+          filterRows={resolvedFilterRows}
+          filterOptions={filterOptions}
+          onFilterRowsChange={changeFilterRows}
           activeFilterCount={activeFilters.length}
         />
 

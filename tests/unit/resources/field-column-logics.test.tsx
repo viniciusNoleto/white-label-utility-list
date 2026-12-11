@@ -37,8 +37,8 @@ const objects = [{
   ],
 }] as any[];
 const fields = [
-  { id: 1, key: 'titulo', label: 'Título', type: 'text', required: true, position: 0, internal_list_id: null, object_id: null },
-  { id: 2, key: 'solicitante', label: 'Solicitante', type: 'object', required: false, position: 1, internal_list_id: null, object_id: 20 },
+  { id: 1, key: 'titulo', label: 'Título', type: 'text', required: true, position: 0, internal_list_id: null, object_id: null, default_value: null },
+  { id: 2, key: 'solicitante', label: 'Solicitante', type: 'object', required: false, position: 1, internal_list_id: null, object_id: 20, default_value: null },
 ] as any[];
 
 async function choose(user: ReturnType<typeof userEvent.setup>, combobox: RegExp, option: string) {
@@ -164,7 +164,7 @@ describe('list-field logics', () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(createListFieldService).toHaveBeenCalledWith({
-      body: { key: 'titulo', label: 'Título', type: 'text', required: true, mask: null, internal_list_id: null, object_id: null },
+      body: { key: 'titulo', label: 'Título', type: 'text', required: true, mask: null, internal_list_id: null, object_id: null, default_value: null },
     });
     expect(notifications.show).toHaveBeenCalledWith({ message: 'Campo criado', color: 'green' });
   });
@@ -183,7 +183,7 @@ describe('list-field logics', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(createListFieldService).toHaveBeenCalledWith({
-      body: { key: 'situacao', label: 'Situação', type: 'select', required: false, mask: null, internal_list_id: 10, object_id: null },
+      body: { key: 'situacao', label: 'Situação', type: 'select', required: false, mask: null, internal_list_id: 10, object_id: null, default_value: null },
     }));
   });
 
@@ -199,9 +199,27 @@ describe('list-field logics', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(createListFieldService).toHaveBeenCalledWith({
-      body: { key: 'solicitante', label: 'Solicitante', type: 'object', required: false, mask: null, internal_list_id: null, object_id: 20 },
+      body: { key: 'solicitante', label: 'Solicitante', type: 'object', required: false, mask: null, internal_list_id: null, object_id: 20, default_value: null },
     }));
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Chave duplicada', color: 'red' })));
+  });
+
+  it('CreateListField sends a date default relative to the creation day', async () => {
+    vi.mocked(createListFieldService).mockResolvedValue(apiOk({ id: 1 }));
+    const user = userEvent.setup();
+    renderWithProviders(<CreateFieldHarness onSuccess={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Rótulo', { exact: false }), 'Prazo');
+    await user.type(screen.getByLabelText('Chave', { exact: false }), 'prazo');
+    await choose(user, /^Tipo/, 'Data');
+    await choose(user, /^Valor padrão/, 'Relativa ao dia da criação');
+    await user.type(screen.getByLabelText('Quantidade', { exact: false }), '2');
+    await choose(user, /^Unidade/, 'Semanas depois');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(createListFieldService).toHaveBeenCalledWith({
+      body: expect.objectContaining({ type: 'date', default_value: { mode: 'relative', amount: 2, unit: 'week' } }),
+    }));
   });
 
   it('UpdateListField keeps the key disabled and clears internal_list_id when type changes', async () => {
@@ -221,7 +239,7 @@ describe('list-field logics', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(updateListFieldService).toHaveBeenCalledWith({
       fieldId: 5,
-      body: { label: 'Situação', type: 'text', required: true, mask: null, internal_list_id: null, object_id: null },
+      body: { label: 'Situação', type: 'text', required: true, mask: null, internal_list_id: null, object_id: null, default_value: null },
     });
   });
 
