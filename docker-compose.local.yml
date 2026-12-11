@@ -6,6 +6,8 @@ services:
     tty: true
     build:
       dockerfile: ./configs/docker/node/Dockerfile.local
+    environment:
+      REDIS_URL: redis://white-label-utility-list-redis:6379
     volumes:
       - ./:/app/
     ports:
@@ -14,6 +16,8 @@ services:
       - white-label-utility-list-network
     depends_on:
       white-label-utility-list-postgres:
+        condition: service_healthy
+      white-label-utility-list-redis:
         condition: service_healthy
 
   white-label-utility-list-postgres:
@@ -33,6 +37,19 @@ services:
       - white-label-utility-list-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-white_label_utility_list}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  white-label-utility-list-redis:
+    container_name: white-label-utility-list-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - white-label-utility-list-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5

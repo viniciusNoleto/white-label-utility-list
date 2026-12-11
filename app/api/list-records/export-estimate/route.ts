@@ -1,15 +1,19 @@
-import { count } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { listRecords, listColumns } from '@/db/schema';
-import { requireApiUser } from '@/libs/auth/dal';
+import 'server-only';
+
+import { requireApiUser } from '@/libs/auth/session';
 import { jsonOk, jsonError, MESSAGES } from '@/libs/api';
-import { parseListRecordsFilters, buildListRecordsFilterCondition } from '@/libs/list-records-filter';
+import { isRateLimited, rateLimitResponse, READ_RATE_LIMIT } from '@/libs/rateLimiter';
+import { parseListRecordsFilters } from '@/libs/list-records-filter';
+import { getListRecordsExportEstimateRepository } from '@/src/resources/list-record/repositories/getListRecordsExportEstimate';
 import { MAX_EXPORT_ROWS } from '@/libs/list-records-export';
 
 const ESTIMATED_BYTES_PER_CELL = 12;
 const ESTIMATED_OVERHEAD_BYTES = 4096;
 
 export async function GET(request: Request) {
+  const retryAfter = await isRateLimited(request, { scope: 'GET /api/list-records/export-estimate', ...READ_RATE_LIMIT });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiUser(request);
   if (response) return response;
 
@@ -17,12 +21,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const applyFilters = searchParams.get('apply_filters') === 'true';
     const filters = applyFilters ? parseListRecordsFilters(searchParams) : [];
-    const searchCondition = await buildListRecordsFilterCondition(filters);
 
-    const [{ value: rowCount }, columnCount] = await Promise.all([
-      db.select({ value: count() }).from(listRecords).where(searchCondition).then(rows => rows[0]),
-      db.select({ value: count() }).from(listColumns).then(rows => rows[0].value),
-    ]);
+    const { rowCount, columnCount } = await getListRecordsExportEstimateRepository(filters);
 
     const estimatedBytes = ESTIMATED_OVERHEAD_BYTES + (rowCount + 1) * columnCount * ESTIMATED_BYTES_PER_CELL;
 

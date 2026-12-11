@@ -1,4 +1,5 @@
 import {
+  INK_NEUTRAL_PALETTE,
   PRIMARY_COLOR_PALETTE,
   SECONDARY_COLOR_PALETTE,
   TERTIARY_COLOR_PALETTE,
@@ -12,10 +13,12 @@ export default {
         primary: PRIMARY_COLOR_PALETTE,
         secondary: SECONDARY_COLOR_PALETTE,
         tertiary: TERTIARY_COLOR_PALETTE,
+        neutral: INK_NEUTRAL_PALETTE,
       },
       fontFamily: {
-        sans: ['var(--font-outfit)', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-jbmono)', 'ui-monospace', 'monospace'],
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Georgia', 'serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
     },
   },

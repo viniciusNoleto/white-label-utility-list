@@ -1,7 +1,7 @@
 import { afterAll, beforeEach } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { db, closeDb } from '@/libs/db';
-import { clearAllRateLimits } from '@/libs/rate-limit';
+import { db, closeDb } from '@/db/client';
+import { clearInMemoryRateLimits } from '@/libs/rateLimiter';
 
 beforeEach(async () => {
   await db.execute(sql`
@@ -10,7 +10,7 @@ beforeEach(async () => {
     RESTART IDENTITY CASCADE
   `);
 
-  clearAllRateLimits();
+  clearInMemoryRateLimits();
 });
 
 afterAll(async () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
+import { db } from '@/db/client';
 import { internalListItems, internalLists, listColumns, listFields, listRecords, objectFields, objects, users } from '@/db/schema';
-import { DELETE as deleteField } from '@/app/api/settings/fields/[id]/route';
+import { DELETE as deleteField, PUT as updateField } from '@/app/api/settings/fields/[id]/route';
+import { POST as createField } from '@/app/api/settings/fields/route';
 import { PATCH as reorderFields } from '@/app/api/settings/fields/reorder/route';
 import { POST as createColumn } from '@/app/api/settings/columns/route';
 import { DELETE as deleteList } from '@/app/api/settings/lists/[id]/route';
@@ -10,6 +11,8 @@ import { PUT as updateItem } from '@/app/api/settings/lists/[id]/items/[itemId]/
 import { POST as createObject } from '@/app/api/settings/objects/route';
 import { PUT as syncObjectFields } from '@/app/api/settings/objects/[id]/fields/route';
 import { PATCH as rejectUser } from '@/app/api/admin/users/[id]/reject/route';
+import { PATCH as approveUser } from '@/app/api/admin/users/[id]/approve/route';
+import { GET as listUsers } from '@/app/api/admin/users/route';
 import { DELETE as deleteUser } from '@/app/api/admin/users/[id]/route';
 import { apiRequest, createAuthenticated, createUser, routeParams } from './helpers';
 
@@ -123,15 +126,101 @@ describe('settings integrity', () => {
   });
 });
 
+describe('field masks', () => {
+  it('keeps the mask only on short text fields and refuses masks without editable characters', async () => {
+    const { cookie } = await asAdmin();
+    const create = (body: object) => createField(apiRequest('/api/settings/fields', { method: 'POST', cookie, body }));
+
+    const created = await create({ key: 'cpf', label: 'CPF', type: 'text', mask: ' 999.999.999-99 ' });
+    expect(created.status).toBe(201);
+    expect((await created.json()).data.mask).toBe('999.999.999-99');
+
+    const numberField = await create({ key: 'qtd', label: 'Qtd', type: 'number', mask: '999' });
+    expect((await numberField.json()).data.mask).toBeNull();
+
+    expect((await create({ key: 'ruim', label: 'Ruim', type: 'text', mask: '---' })).status).toBe(422);
+  });
+
+  it('changing the type of a field away from text clears its mask', async () => {
+    const { cookie } = await asAdmin();
+    const [field] = await db.insert(listFields).values({ key: 'cpf', label: 'CPF', type: 'text', mask: '999.999.999-99' }).returning();
+
+    const response = await updateField(
+      apiRequest(`/api/settings/fields/${field.id}`, { method: 'PUT', cookie, body: { type: 'long_text' } }),
+      routeParams({ id: String(field.id) }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.mask).toBeNull();
+  });
+
+  it('object parts keep the mask only on short text parts', async () => {
+    const { cookie } = await asAdmin();
+
+    const response = await createObject(apiRequest('/api/settings/objects', {
+      method: 'POST',
+      cookie,
+      body: {
+        key: 'pessoa',
+        name: 'Pessoa',
+        fields: [
+          { key: 'cpf', label: 'CPF', type: 'text', mask: '999.999.999-99' },
+          { key: 'obs', label: 'Obs', type: 'long_text', mask: '999' },
+        ],
+      },
+    }));
+
+    expect(response.status).toBe(201);
+    const parts = await db.select().from(objectFields).orderBy(asc(objectFields.position));
+    expect(parts.map(part => part.mask)).toEqual(['999.999.999-99', null]);
+  });
+});
+
 describe('admin user management', () => {
-  it('an admin cannot reject or delete their own account', async () => {
+  it('an admin cannot delete their own account', async () => {
     const { cookie, user } = await asAdmin();
 
-    const rejected = await rejectUser(apiRequest(`/api/admin/users/${user.id}/reject`, { method: 'PATCH', cookie, body: {} }), routeParams({ id: String(user.id) }));
     const deleted = await deleteUser(apiRequest(`/api/admin/users/${user.id}`, { method: 'DELETE', cookie }), routeParams({ id: String(user.id) }));
 
-    expect(rejected.status).toBe(409);
     expect(deleted.status).toBe(409);
+  });
+
+  it('rejecting a pending request deletes it (there is no "rejected" status)', async () => {
+    const { cookie } = await asAdmin();
+    const pending = await createUser({ status: 'pending' });
+
+    const response = await rejectUser(apiRequest(`/api/admin/users/${pending.id}/reject`, { method: 'PATCH', cookie, body: {} }), routeParams({ id: String(pending.id) }));
+
+    expect(response.status).toBe(200);
+    expect(await db.select().from(users).where(eq(users.id, pending.id))).toHaveLength(0);
+  });
+
+  it('reject only applies to pending requests: an approved account is untouched (404)', async () => {
+    const { cookie, user } = await asAdmin();
+
+    const response = await rejectUser(apiRequest(`/api/admin/users/${user.id}/reject`, { method: 'PATCH', cookie, body: {} }), routeParams({ id: String(user.id) }));
+
+    expect(response.status).toBe(404);
+    expect(await db.select().from(users).where(eq(users.id, user.id))).toHaveLength(1);
+  });
+
+  it('approve moves a pending request to the users list; approving twice is 404', async () => {
+    const { cookie } = await asAdmin();
+    const pending = await createUser({ status: 'pending', name: 'Bia' });
+
+    const first = await approveUser(apiRequest(`/api/admin/users/${pending.id}/approve`, { method: 'PATCH', cookie, body: {} }), routeParams({ id: String(pending.id) }));
+    const second = await approveUser(apiRequest(`/api/admin/users/${pending.id}/approve`, { method: 'PATCH', cookie, body: {} }), routeParams({ id: String(pending.id) }));
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(404);
+
+    const approved = await (await listUsers(apiRequest('/api/admin/users?status=approved', { cookie }))).json();
+    const stillPending = await (await listUsers(apiRequest('/api/admin/users?status=pending', { cookie }))).json();
+
+    expect(approved.data.map((user: { name: string }) => user.name)).toContain('Bia');
+    expect(approved.data[0]).toHaveProperty('role');
+    expect(approved.data[0]).not.toHaveProperty('password_hash');
+    expect(stillPending.data).toEqual([]);
   });
 
   it('deleting a user erases the account but keeps the records they created (author set to null)', async () => {

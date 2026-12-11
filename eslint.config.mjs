@@ -3,7 +3,6 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 const eslintConfig = defineConfig([
-  // O ESLint 9 (flat config) ignora o antigo `.eslintignore` — os ignores ficam aqui.
   globalIgnores([
     "node_modules/**",
     ".next/**",

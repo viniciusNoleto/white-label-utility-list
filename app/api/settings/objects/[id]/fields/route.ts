@@ -1,15 +1,15 @@
-import { asc, eq } from 'drizzle-orm';
-import { db, isUniqueViolation } from '@/libs/db';
-import { objects, objectFields } from '@/db/schema';
-import { requireApiAdmin } from '@/libs/auth/dal';
-import { jsonOk, jsonError, msg, MESSAGES, parseRouteId, ApiRouteError } from '@/libs/api';
-import { parseObjectFieldDrafts, syncObjectFields } from '@/libs/settings';
+import 'server-only';
 
-/**
- * Substitui a lista completa de partes do objeto (ordem do array = posição),
- * numa transação. Ver `syncObjectFields` em libs/settings.ts.
- */
+import { requireApiAdmin } from '@/libs/auth/session';
+import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
+import { FIELD_REFERENCE_MESSAGES, INVALID_PARTS, parseObjectFieldDrafts } from '@/libs/settings';
+import { updateObjectFieldsRepository } from '@/src/resources/object/repositories/updateObjectFields';
+
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'PUT /api/settings/objects/[id]/fields' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -21,21 +21,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const parsed = parseObjectFieldDrafts(body?.fields);
     if ('error' in parsed) return jsonError(parsed.error, 422);
 
-    const fields = await db.transaction(async (tx) => {
-      const [object] = await tx.select({ id: objects.id }).from(objects).where(eq(objects.id, objectId)).limit(1);
-      if (!object) throw new ApiRouteError(MESSAGES.notFound, 404);
+    const result = await updateObjectFieldsRepository(objectId, parsed.drafts);
 
-      const syncError = await syncObjectFields(tx, objectId, parsed.drafts);
-      if (syncError) throw new ApiRouteError(syncError);
+    if (!result.ok) {
+      if (result.reason === 'not_found') return jsonError(MESSAGES.notFound, 404);
+      if (result.reason === 'conflict') return jsonError(MESSAGES.conflict, 409);
 
-      return tx.select().from(objectFields).where(eq(objectFields.object_id, objectId)).orderBy(asc(objectFields.position));
-    });
+      return jsonError(result.reason === 'invalid_parts' ? INVALID_PARTS : FIELD_REFERENCE_MESSAGES[result.reason], 422);
+    }
 
-    return jsonOk(fields, msg('Partes do objeto salvas com sucesso.', 'Partes del objeto guardadas con éxito.', 'Object parts saved successfully.'));
+    return jsonOk(result.fields, msg('Partes do objeto salvas com sucesso.', 'Partes del objeto guardadas con éxito.', 'Object parts saved successfully.'));
   } catch (error) {
-    if (error instanceof ApiRouteError) return jsonError(error.apiMessage, error.status);
-    if (isUniqueViolation(error)) return jsonError(MESSAGES.conflict, 409);
-
     console.error('[settings/objects/fields:put]', error);
     return jsonError(MESSAGES.serverError, 500);
   }

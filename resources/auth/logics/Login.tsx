@@ -12,7 +12,6 @@ import { FormPassword } from '@/src/components/form/Password';
 import { useValidatedFormState } from '@/src/utils/state';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { loginUserService } from '../services/loginUser';
-import { useAuthStore } from '../stores/useAuthStore';
 import type { IAuthUser } from '../models/AuthUser';
 
 export function useLoginLogicData({ onSuccess }: { onSuccess: (user: IAuthUser) => void }) {
@@ -28,8 +27,6 @@ export function useLoginLogicData({ onSuccess }: { onSuccess: (user: IAuthUser) 
   const loginMutation = useMutation({
     mutationFn: () => loginUserService({ body: loginValidatedFormState.state }),
     onSuccess: (res) => {
-      useAuthStore.getState().setUser(res.data.user);
-
       onSuccess(res.data.user);
     },
     onError: (err: any) => {
@@ -60,9 +57,10 @@ export function LoginLogicComponent({ logicData }: { logicData: ReturnType<typeo
   return (
     <Form
       onSubmit={submit}
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5"
     >
       <FormTextInput
+        size="md"
         label={t('auth.login.email.label')}
         placeholder={t('auth.login.email.placeholder')}
         {...loginField('email')}
@@ -70,6 +68,7 @@ export function LoginLogicComponent({ logicData }: { logicData: ReturnType<typeo
       />
 
       <FormPassword
+        size="md"
         label={t('auth.login.password.label')}
         placeholder={t('auth.login.password.placeholder')}
         {...loginField('password')}
@@ -79,8 +78,11 @@ export function LoginLogicComponent({ logicData }: { logicData: ReturnType<typeo
       <FormButton
         type="submit"
         color="primary"
+        size="md"
+        rightIcon="lucide:arrow-right"
         loading={loginIsPending}
         fullWidth
+        className="mt-1"
       >
         {t('auth.login.submit')}
       </FormButton>

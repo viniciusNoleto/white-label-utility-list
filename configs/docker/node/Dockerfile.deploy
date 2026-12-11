@@ -1,8 +1,5 @@
-# Versão fixa (major + alpine). `node:lts-alpine` mudava de major sozinho a cada
-# nova LTS — um rebuild qualquer podia trocar o runtime de produção sem ninguém pedir.
 ARG NODE_IMAGE=node:24-alpine
 
-# ---- deps: dependências completas (inclui devDependencies, usadas no build e nas migrações)
 FROM ${NODE_IMAGE} AS deps
 
 WORKDIR /app
@@ -10,8 +7,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
-# ---- migrator: roda `drizzle-kit migrate` (e o seed / limpeza de tokens) num container de uso único.
-# Recebe as variáveis do banco pelo `env_file` do compose — nada de .env dentro da imagem.
 FROM deps AS migrator
 
 COPY package*.json drizzle.config.ts tsconfig.json ./
@@ -24,24 +19,23 @@ USER node
 
 CMD ["npm", "run", "db:migrate"]
 
-# ---- builder: compila o Next em modo standalone
 FROM deps AS builder
 
-# Variáveis NEXT_PUBLIC_* são embutidas no bundle do client em tempo de build;
-# por isso entram como build-arg (o .env não vai para dentro da imagem).
+# NEXT_PUBLIC_* são embutidas no bundle do client no build; o .env não entra na imagem.
 ARG NEXT_PUBLIC_APP_NAME
+ARG NEXT_PUBLIC_APP_DESCRIPTION
 ENV NEXT_PUBLIC_APP_NAME=${NEXT_PUBLIC_APP_NAME}
+ENV NEXT_PUBLIC_APP_DESCRIPTION=${NEXT_PUBLIC_APP_DESCRIPTION}
 
 COPY . .
 RUN npm run build
 
-# ---- runner: só o output standalone
 FROM ${NODE_IMAGE} AS runner
 
 WORKDIR /app
 
 ENV NODE_ENV=production
-# Sem isso o server.js escuta no hostname do container e o healthcheck em 127.0.0.1 falha.
+# Sem isso o server.js escuta só no hostname do container e o healthcheck em 127.0.0.1 falha.
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 

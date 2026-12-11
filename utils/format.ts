@@ -34,3 +34,11 @@ export function formatPhone(value: string | null | undefined): string {
 
   return value;
 }
+
+export function formatDate(value: string | null | undefined, language: string): string {
+  if (!value) return '';
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(language, { dateStyle: 'short' }).format(date);
+}

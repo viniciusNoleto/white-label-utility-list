@@ -1,0 +1,1 @@
+ALTER TABLE "object_fields" ADD COLUMN "full_width" boolean DEFAULT false NOT NULL;

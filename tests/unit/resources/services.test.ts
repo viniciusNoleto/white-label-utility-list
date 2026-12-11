@@ -38,9 +38,9 @@ import { rejectUserService } from '@/src/resources/user/services/rejectUser';
 
 vi.mock('@/src/utils/appClient', () => ({
   appClient: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
+    get: vi.fn(() => Promise.resolve({ success: true, message: {}, data: [] })),
+    post: vi.fn(() => Promise.resolve({ success: true, message: {}, data: {} })),
+    put: vi.fn(() => Promise.resolve({ success: true, message: {}, data: {} })),
     patch: vi.fn(),
     delete: vi.fn(),
     blob: vi.fn(),
@@ -245,7 +245,7 @@ describe('services', () => {
     });
 
     it('syncObjectFieldsService', () => {
-      const body = { fields: [{ id: null, key: 'nome', label: 'Nome', type: 'text' as const, required: true, internal_list_id: null }] };
+      const body = { fields: [{ id: null, key: 'nome', label: 'Nome', type: 'text' as const, required: true, full_width: false, mask: null, internal_list_id: null }] };
       syncObjectFieldsService({ objectId: 5, body });
       expect(appClient.put).toHaveBeenCalledWith('/api/settings/objects/5/fields', { body });
     });

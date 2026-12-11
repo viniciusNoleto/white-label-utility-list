@@ -49,7 +49,6 @@ test.beforeAll(async () => {
   await api.post(`/api/settings/lists/${list.id}/items`, { label: `Aberto ${s}`, color: 'blue' });
   await api.post(`/api/settings/lists/${list.id}/items`, { label: `Concluído ${s}`, color: 'green' });
 
-  // Objeto e partes numa requisição só (o servidor cria tudo numa transação).
   const object = await api.post('/api/settings/objects', {
     key: `pessoa_${s}`,
     name: `Pessoa ${s}`,
@@ -117,7 +116,6 @@ test('cria um registro validando campos obrigatórios e formata os valores na ta
 
   await modal(page).getByLabel(TITLE).fill(`Compra ${s}`);
 
-  // Objeto opcional parcialmente preenchido exige os subcampos obrigatórios
   await modal(page).getByLabel('E-mail').fill('ana@empresa.com');
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(modal(page).getByText('O campo "Nome" é obrigatório')).toBeVisible();
@@ -164,28 +162,24 @@ test('filtra por coluna de seleção e de texto, mantém os filtros na URL e rem
   await createRecordViaApi({ [`titulo_${s}`]: `Outro ${s}`, [`situacao_${s}`]: `Concluído ${s}` });
   await openList(page);
 
-  // Filtro de seleção usa as opções da lista interna
-  await pickOption(page, page.getByPlaceholder('Selecione a coluna').first(), STATUS);
-  await pickOption(page, page.getByPlaceholder('Pesquisar...').first(), `Concluído ${s}`);
+  await pickOption(page, page.getByPlaceholder('Escolha uma coluna').first(), STATUS);
+  await pickOption(page, page.getByPlaceholder('Escolha um valor').first(), `Concluído ${s}`);
   await expect(recordRow(page, `Filtro A ${s}`)).toHaveCount(0);
   await expect(recordRow(page, `Filtro B ${s}`)).toBeVisible();
   await expect(recordRow(page, `Outro ${s}`)).toBeVisible();
   await expect(page).toHaveURL(/filters=/);
 
-  // Segundo filtro, de texto
   await page.getByRole('button', { name: 'Adicionar filtro' }).click();
-  await pickOption(page, page.getByPlaceholder('Selecione a coluna').nth(1), TITLE);
-  await page.getByPlaceholder('Pesquisar...').nth(1).fill('Filtro');
+  await pickOption(page, page.getByPlaceholder('Escolha uma coluna').nth(1), TITLE);
+  await page.getByPlaceholder('Pesquisar...').fill('Filtro');
   await expect(recordRow(page, `Outro ${s}`)).toHaveCount(0);
   await expect(recordRow(page, `Filtro B ${s}`)).toBeVisible();
 
-  // Os filtros sobrevivem ao recarregamento
   await page.reload();
   await page.waitForLoadState('networkidle');
-  await expect(page.getByPlaceholder('Pesquisar...').nth(1)).toHaveValue('Filtro');
+  await expect(page.getByPlaceholder('Pesquisar...')).toHaveValue('Filtro');
   await expect(recordRow(page, `Outro ${s}`)).toHaveCount(0);
 
-  // Remover o filtro de texto volta a mostrar "Outro"
   await page.getByRole('button', { name: 'Remover filtro' }).nth(1).click();
   await expect(recordRow(page, `Outro ${s}`)).toBeVisible();
 });
@@ -252,16 +246,12 @@ test('mostra o estado vazio quando o filtro não encontra registros', async ({ p
 });
 
 test('API valida obrigatórios na criação e na edição, inclusive objetos opcionais', async () => {
-  // Objeto opcional vazio é aceito
   const record = await createRecordViaApi({ [`titulo_${s}`]: `API ${s}` });
 
-  // Título obrigatório
   await expect(createRecordViaApi({ [`titulo_${s}`]: '' })).rejects.toThrow(/422.*Título/);
 
-  // Objeto opcional parcialmente preenchido exige o subcampo obrigatório
   await expect(createRecordViaApi({ [`titulo_${s}`]: `API2 ${s}`, [`solicitante_${s}`]: { nome: '', email: 'a@a.com' } })).rejects.toThrow(/422.*Nome/);
 
-  // A edição aplica as mesmas regras
   await expect(api.put(`/api/list-records/${record.id}`, { values: { [`titulo_${s}`]: '' } })).rejects.toThrow(/422/);
 
   const updated = await api.put(`/api/list-records/${record.id}`, { values: { [`titulo_${s}`]: `API editado ${s}`, [`solicitante_${s}`]: { nome: 'Ana', email: '' } } });

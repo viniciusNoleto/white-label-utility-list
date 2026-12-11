@@ -33,22 +33,35 @@ const esMX = {
   },
 
   errorBoundary: {
+    eyebrow: 'Falla del sistema',
     title: 'Algo salió mal.',
     description: 'Recarga la página o contacta al soporte.',
     retry: 'Intentar de nuevo',
+    home: 'Volver al inicio',
+    reference: 'Referencia',
   },
 
   notFound: {
+    eyebrow: 'Dirección inválida',
     title: 'Página no encontrada',
     description: 'La dirección que abriste no existe o fue movida.',
     back: 'Volver al inicio',
   },
 
   home: {
-    subtitle: 'Sistema genérico y configurable de listados',
-    description: 'Crea una cuenta, espera la aprobación de un administrador y gestiona listas totalmente configurables — campos, columnas y listas de opciones, todo sin tocar código.',
     ctaPrimary: 'Iniciar sesión',
     ctaSecondary: 'Crear cuenta',
+  },
+
+  archive: {
+    eyebrow: 'Sistema de registros',
+    headline: 'Cada registro en su lugar.',
+    description: 'Campos, columnas y listas de opciones definidos por la administración. Consulta con filtros por columna y exportación a hoja de cálculo.',
+    facts: {
+      approval: 'Acceso autorizado por un administrador',
+      session: 'Sesión protegida en el servidor',
+      export: 'Exportación a hoja de cálculo (.xlsx)',
+    },
   },
 
   header: {
@@ -68,16 +81,19 @@ const esMX = {
 
   nav: {
     list: 'Lista',
-    approvals: 'Aprobaciones',
+    users: 'Usuarios',
     settings: 'Configuración',
+    recordsSection: 'Registros',
+    adminSection: 'Administración',
   },
 
   auth: {
     login: {
       title: 'Iniciar sesión',
-      subtitle: 'Accede a tu cuenta para continuar',
-      email: { label: 'Correo electrónico', placeholder: 'tu@correo.com' },
-      password: { label: 'Contraseña', placeholder: '••••••••' },
+      eyebrow: 'Acceso restringido',
+      subtitle: 'Ingresa tus credenciales para acceder al sistema',
+      email: { label: 'Correo electrónico', placeholder: 'Escribe tu correo electrónico' },
+      password: { label: 'Contraseña', placeholder: 'Escribe tu contraseña' },
       submit: 'Iniciar sesión',
       registerPrompt: '¿Aún no tienes una cuenta?',
       registerLink: 'Regístrate',
@@ -92,10 +108,11 @@ const esMX = {
     },
     register: {
       title: 'Crear cuenta',
+      eyebrow: 'Solicitud de acceso',
       subtitle: 'Tu cuenta será revisada por un administrador',
-      name: { label: 'Nombre', placeholder: 'Tu nombre completo' },
-      email: { label: 'Correo electrónico', placeholder: 'tu@correo.com' },
-      password: { label: 'Contraseña', placeholder: '••••••••' },
+      name: { label: 'Nombre', placeholder: 'Escribe tu nombre' },
+      email: { label: 'Correo electrónico', placeholder: 'Escribe tu correo electrónico' },
+      password: { label: 'Contraseña', placeholder: 'Escribe tu contraseña' },
       privacy: {
         label: 'Leí y acepto el aviso de privacidad',
         description: 'Tu nombre y correo se usan solo para controlar el acceso a este sistema. Puedes pedir la eliminación de tu cuenta a un administrador en cualquier momento.',
@@ -123,31 +140,37 @@ const esMX = {
   admin: {
     users: {
       page: {
-        title: 'Aprobaciones de cuenta',
-        subtitle: 'Aprueba o rechaza solicitudes de acceso al sistema',
+        title: 'Usuarios',
+        subtitle: 'Cuentas con acceso al sistema y solicitudes en espera de aprobación',
       },
       tabs: {
-        pending: 'Pendientes',
-        approved: 'Aprobados',
-        rejected: 'Rechazados',
+        users: 'Usuarios',
+        pending: 'Solicitudes pendientes',
       },
       table: {
         empty: 'No se encontraron usuarios.',
+        pendingEmpty: 'No hay solicitudes pendientes.',
         columns: {
           name: 'Nombre',
-          email: 'Correo electrónico',
-          status: 'Estado',
+          email: 'Correo',
+          role: 'Perfil',
+          createdAt: 'Registro',
+          requestedAt: 'Solicitado el',
         },
       },
-      status: {
-        pending: 'Pendiente',
-        approved: 'Aprobado',
-        rejected: 'Rechazado',
+      roles: {
+        admin: 'Administrador',
+        user: 'Usuario',
       },
+      you: 'tú',
       actions: {
         approve: 'Aprobar',
         reject: 'Rechazar',
         delete: 'Eliminar',
+      },
+      reject: {
+        title: 'Rechazar solicitud',
+        confirm: '¿Rechazar la solicitud de acceso de "{{name}}"? La solicitud se elimina — si es necesario, la persona puede registrarse de nuevo.',
       },
       delete: {
         title: 'Eliminar usuario',
@@ -155,8 +178,8 @@ const esMX = {
       },
       notifications: {
         approveError: 'No se pudo aprobar al usuario.',
-        rejectError: 'No se pudo rechazar al usuario.',
-        deleteError: 'No fue posible eliminar el usuario.',
+        rejectError: 'No se pudo rechazar la solicitud.',
+        deleteError: 'No se pudo eliminar al usuario.',
       },
     },
 
@@ -198,16 +221,18 @@ const esMX = {
           update: 'Editar campo',
           delete: 'Eliminar campo',
         },
-        label: { label: 'Etiqueta', placeholder: 'Ej: Solicitante' },
-        key: { label: 'Clave', placeholder: 'ej: solicitante', description: 'Identificador interno, único, en minúsculas (a-z, 0-9, _). No se puede cambiar después.' },
+        label: { label: 'Etiqueta', placeholder: 'Escribe una etiqueta' },
+        key: { label: 'Clave', placeholder: 'Escribe una clave', description: 'Identificador interno, único, en minúsculas (a-z, 0-9, _). No se puede cambiar después.' },
         type: { label: 'Tipo' },
         required: { label: 'Campo obligatorio' },
-        internalList: { label: 'Lista', placeholder: 'Selecciona la lista de opciones' },
-        object: { label: 'Objeto', placeholder: 'Selecciona el objeto' },
+        mask: { label: 'Máscara', placeholder: 'Ej.: 999.999.999-99', description: 'Opcional. Usa 9 para dígito, a para letra y * para letra o dígito; los demás caracteres son fijos y no se guardan.' },
+        internalList: { label: 'Lista', placeholder: 'Elige una lista' },
+        object: { label: 'Objeto', placeholder: 'Elige un objeto' },
         validation: {
           keyRequired: 'La clave es obligatoria',
           keyFormat: 'Usa solo letras minúsculas, números y "_"',
           labelRequired: 'La etiqueta es obligatoria',
+          maskInvalid: 'La máscara necesita al menos un carácter editable (9, a, A, * o #) y como máximo 100 caracteres',
         },
         delete: {
           confirm: '¿Seguro que deseas eliminar el campo "{{label}}"? Los datos ya completados de este campo se conservarán en los registros existentes, pero dejará de aparecer en los formularios.',
@@ -235,9 +260,9 @@ const esMX = {
           update: 'Editar columna',
           delete: 'Eliminar columna',
         },
-        field: { label: 'Campo', placeholder: 'Selecciona el campo' },
-        subPath: { label: 'Subcampo', placeholder: 'Seleccione el subcampo' },
-        label: { label: 'Etiqueta de la columna', placeholder: 'Ej: Dirección' },
+        field: { label: 'Campo', placeholder: 'Elige un campo' },
+        subPath: { label: 'Subcampo', placeholder: 'Elige un subcampo' },
+        label: { label: 'Etiqueta de la columna', placeholder: 'Escribe una etiqueta' },
         validation: {
           fieldRequired: 'El campo es obligatorio',
           labelRequired: 'La etiqueta es obligatoria',
@@ -258,13 +283,13 @@ const esMX = {
         table: { empty: 'No hay listas registradas.' },
         item: {
           label: 'Nuevo elemento',
-          placeholder: 'Escribe un nombre...',
+          placeholder: 'Escribe un nombre',
           empty: 'No hay elementos en esta lista.',
           count_one: '{{count}} elemento',
           count_other: '{{count}} elementos',
           color: {
             label: 'Color',
-            placeholder: 'Selecciona un color',
+            placeholder: 'Elige un color',
             options: {
               gray: 'Gris',
               red: 'Rojo',
@@ -296,8 +321,8 @@ const esMX = {
           updateItem: 'Editar elemento',
           delete: 'Eliminar lista',
         },
-        name: { label: 'Nombre de la lista', placeholder: 'Ej: Responsables' },
-        key: { label: 'Clave', placeholder: 'ej: responsables', description: 'Identificador interno, único, en minúsculas (a-z, 0-9, _).' },
+        name: { label: 'Nombre de la lista', placeholder: 'Escribe un nombre' },
+        key: { label: 'Clave', placeholder: 'Escribe una clave', description: 'Identificador interno, único, en minúsculas (a-z, 0-9, _).' },
         validation: {
           keyRequired: 'La clave es obligatoria',
           keyFormat: 'Usa solo letras minúsculas, números y "_"',
@@ -327,8 +352,8 @@ const esMX = {
           editParts: 'Editar partes — {{name}}',
           delete: 'Eliminar objeto',
         },
-        name: { label: 'Nombre del objeto', placeholder: 'Ej: Persona' },
-        key: { label: 'Clave', placeholder: 'ej: persona', description: 'Identificador interno, único, en minúsculas (a-z, 0-9, _).' },
+        name: { label: 'Nombre del objeto', placeholder: 'Escribe un nombre' },
+        key: { label: 'Clave', placeholder: 'Escribe una clave', description: 'Identificador interno, único, en minúsculas (a-z, 0-9, _).' },
         validation: {
           keyRequired: 'La clave es obligatoria',
           keyFormat: 'Usa solo letras minúsculas, números y "_"',
@@ -343,13 +368,15 @@ const esMX = {
         },
         fields: {
           table: { empty: 'No hay campos registrados.' },
-          label: { placeholder: 'Etiqueta' },
-          key: { placeholder: 'clave' },
+          label: { placeholder: 'Escribe una etiqueta' },
+          key: { placeholder: 'Escribe una clave' },
           required: { label: 'Campo obligatorio' },
+          mask: { placeholder: 'Máscara (opcional), ej.: 999.999.999-99' },
         },
         parts: {
           label: 'Partes',
-          actions: { add: 'Parte', edit: 'Editar partes', save: 'Guardar objeto' },
+          width: { auto: 'Ancho automático', full: 'Ocupar toda la fila' },
+          actions: { add: 'Parte', edit: 'Editar partes', save: 'Guardar objeto', reorder: 'Arrastrar para reordenar' },
           empty: 'Agrega la primera parte — por ejemplo "Nombre".',
           count_one: '{{count}} parte',
           count_other: '{{count}} partes',
@@ -357,6 +384,9 @@ const esMX = {
             labelRequired: 'La etiqueta es obligatoria',
             keyRequired: 'La clave es obligatoria',
             keyFormat: 'Usa solo letras minúsculas, números y "_"',
+            labelMax: 'Usa como máximo 150 caracteres',
+            keyMax: 'Usa como máximo 100 caracteres',
+            keyDuplicated: 'Ya existe una parte con esa clave',
             internalListRequired: 'Selecciona una lista',
           },
           notifications: {
@@ -370,12 +400,13 @@ const esMX = {
 
   list: {
     page: {
+      eyebrow: 'Registros',
       title: 'Lista',
       subtitle: 'Gestiona los registros de la tabla principal',
     },
     actions: { new: 'Nuevo registro', export: 'Exportar' },
-    filters: { column: 'Seleccione la columna', search: 'Buscar...', add: 'Agregar filtro', remove: 'Quitar filtro' },
-    table: { empty: 'No se encontraron registros.' },
+    filters: { column: 'Elige una columna', value: 'Elige un valor', search: 'Buscar...', add: 'Agregar filtro', remove: 'Quitar filtro' },
+    table: { empty: 'No se encontraron registros.', copy: { masked: 'Con máscara', raw: 'Sin máscara', copied: 'Copiado' } },
     modals: {
       create: 'Nuevo registro',
       update: 'Editar registro',
@@ -406,8 +437,8 @@ const esMX = {
     form: {
       validation: {
         required: 'El campo "{{label}}" es obligatorio',
+        mask: 'Completa el campo "{{label}}"',
       },
-      select: { placeholder: 'Selecciona una opción' },
       objectBadge: 'Objeto',
     },
     notifications: {

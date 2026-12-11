@@ -11,7 +11,7 @@ import { useUpdateListRecordLogicData, UpdateListRecordLogicComponent } from '@/
 import { useDeleteListRecordLogicData, DeleteListRecordLogicComponent } from '@/src/resources/list-record/logics/DeleteListRecord';
 import { useExportListRecordsLogicData, ExportListRecordsLogicComponent } from '@/src/resources/list-record/logics/ExportListRecords';
 import { useApproveUserLogicData, ApproveUserLogicButton } from '@/src/resources/user/logics/ApproveUser';
-import { useRejectUserLogicData, RejectUserLogicButton } from '@/src/resources/user/logics/RejectUser';
+import { useRejectUserLogicData, RejectUserLogicComponent } from '@/src/resources/user/logics/RejectUser';
 import { buildListRecordSchema, normalizeListRecordValues } from '@/src/app/(protected)/list/_components/dynamicSchema';
 import { formatColumnValue } from '@/src/app/(protected)/list/_components/formatColumnValue';
 import { createListRecordService } from '@/src/resources/list-record/services/createListRecord';
@@ -45,11 +45,12 @@ const objects = [{
   name: 'Pessoa',
   fields: [
     { id: 1, key: 'nome', label: 'Nome', type: 'text', required: true, position: 0, internal_list_id: null },
+    { id: 3, key: 'cpf', label: 'CPF', type: 'text', required: false, mask: '999.999.999-99', position: 2, internal_list_id: null },
     { id: 2, key: 'idade', label: 'Idade', type: 'number', required: false, position: 1, internal_list_id: null },
   ],
 }] as any[];
 
-const field = (overrides: Record<string, any>) => ({ required: false, position: 0, internal_list_id: null, object_id: null, ...overrides });
+const field = (overrides: Record<string, any>) => ({ required: false, mask: null, position: 0, internal_list_id: null, object_id: null, ...overrides });
 
 const fields = [
   field({ id: 1, key: 'titulo', label: 'Título', type: 'text', required: true, position: 0 }),
@@ -67,7 +68,6 @@ function CreateHarness({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     logicData.createListRecordReset();
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -87,7 +87,6 @@ function UpdateHarness({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     logicData.updateListRecordValidatedFormState.setState({ titulo: 'Antigo', descricao: '', prazo: '2026-01-05', situacao: 'Aberto', qtd: 2, solicitante: { nome: 'Ana', idade: null } });
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -133,7 +132,11 @@ function UserButtonsHarness({ onSuccess }: { onSuccess: () => void }) {
     <>
       <ApproveUserLogicButton logicData={approve} />
 
-      <RejectUserLogicButton logicData={reject} />
+      <RejectUserLogicComponent
+        logicData={reject}
+        userName="Bia"
+        onCancel={vi.fn()}
+      />
     </>
   );
 }
@@ -161,6 +164,14 @@ describe('dynamicSchema', () => {
     expect(error.inner.map((e: any) => e.path)).toEqual(['p.nome']);
   });
 
+  it('accepts only complete values for masked text fields', async () => {
+    const schema = buildListRecordSchema([field({ key: 'cpf', label: 'CPF', type: 'text', mask: '999.999.999-99' })] as any, objects, t);
+
+    await expect(schema.validate({ cpf: '' })).resolves.toBeTruthy();
+    await expect(schema.validate({ cpf: '12345678901' })).resolves.toBeTruthy();
+    await expect(schema.validate({ cpf: '1234' })).rejects.toThrow();
+  });
+
   it('normalizes empty optional objects to null', () => {
     const optionalObject = [field({ key: 'p', label: 'P', type: 'object', object_id: 20 }), field({ key: 'q', label: 'Q', type: 'object', object_id: 20, required: true })] as any;
 
@@ -172,21 +183,43 @@ describe('dynamicSchema', () => {
 describe('formatColumnValue', () => {
   const fieldsByKey = Object.fromEntries(fields.map(f => [f.key, f]));
   const listsById = Object.fromEntries(internalLists.map(l => [l.id, l]));
+  const objectsById = Object.fromEntries(objects.map(o => [o.id, o]));
   const column = (field_key: string, sub_path: string | null = null) => ({ id: 1, label: 'x', field_key, sub_path, position: 0 }) as any;
 
   it('formats empty, date, nested and plain values', () => {
-    expect(formatColumnValue({}, column('titulo'), fieldsByKey, listsById)).toBe('—');
-    expect(formatColumnValue({ prazo: '2026-11-10' }, column('prazo'), fieldsByKey, listsById)).toBe('10/11/2026');
-    expect(formatColumnValue({ solicitante: { nome: 'Ana' } }, column('solicitante', 'nome'), fieldsByKey, listsById)).toBe('Ana');
-    expect(formatColumnValue({ qtd: 5 }, column('qtd'), fieldsByKey, listsById)).toBe('5');
+    expect(formatColumnValue({}, column('titulo'), fieldsByKey, listsById, objectsById)).toBe('—');
+    expect(formatColumnValue({ prazo: '2026-11-10' }, column('prazo'), fieldsByKey, listsById, objectsById)).toBe('10/11/2026');
+    expect(formatColumnValue({ solicitante: { nome: 'Ana' } }, column('solicitante', 'nome'), fieldsByKey, listsById, objectsById)).toBe('Ana');
+    expect(formatColumnValue({ qtd: 5 }, column('qtd'), fieldsByKey, listsById, objectsById)).toBe('5');
+  });
+
+  it('shows masked values with buttons to copy them with or without the mask', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const maskedFieldsByKey = { ...fieldsByKey, doc: field({ key: 'doc', label: 'Doc', type: 'text', mask: '999.999.999-99' }) };
+
+    expect(formatColumnValue({ doc: 'legado' }, column('doc'), maskedFieldsByKey, listsById, objectsById)).toBe('legado');
+
+    render(
+      <MantineProvider>
+        {formatColumnValue({ solicitante: { cpf: '12345678901' } }, column('solicitante', 'cpf'), fieldsByKey, listsById, objectsById)}
+      </MantineProvider>,
+    );
+
+    await user.hover(screen.getByText('123.456.789-01'));
+    await user.click(await screen.findByRole('button', { name: 'Com máscara' }));
+    expect(writeText).toHaveBeenLastCalledWith('123.456.789-01');
+
+    await user.click(screen.getByRole('button', { name: 'Sem máscara', hidden: true }));
+    expect(writeText).toHaveBeenLastCalledWith('12345678901');
   });
 
   it('renders badge lists and long text as elements', () => {
     render(
       <MantineProvider>
-        {formatColumnValue({ situacao: 'Aberto' }, column('situacao'), fieldsByKey, listsById)}
+        {formatColumnValue({ situacao: 'Aberto' }, column('situacao'), fieldsByKey, listsById, objectsById)}
 
-        {formatColumnValue({ descricao: 'Texto longo' }, column('descricao'), fieldsByKey, listsById)}
+        {formatColumnValue({ descricao: 'Texto longo' }, column('descricao'), fieldsByKey, listsById, objectsById)}
       </MantineProvider>,
     );
 
@@ -350,7 +383,6 @@ describe('ExportListRecords', () => {
     await user.click(screen.getByRole('button', { name: 'Ver tamanho estimado' }));
     expect(await screen.findByText(/1 registro\(s\)/)).toBeInTheDocument();
 
-    // Alterar o switch descarta a estimativa calculada
     await user.click(screen.getByRole('switch'));
     expect(screen.getByText(/será ignorado/)).toBeInTheDocument();
     expect(screen.queryByText(/1 registro\(s\)/)).not.toBeInTheDocument();
@@ -371,19 +403,21 @@ describe('user logics', () => {
     vi.clearAllMocks();
   });
 
-  it('approves and rejects users, notifying success and errors', async () => {
+  it('approves users and rejects (deletes) pending requests after confirmation, notifying success and errors', async () => {
     vi.mocked(approveUserService).mockResolvedValueOnce(apiOk({ id: 2 }, 'Usuário aprovado')).mockRejectedValueOnce({});
-    vi.mocked(rejectUserService).mockResolvedValueOnce(apiOk({ id: 2 }, 'Usuário rejeitado')).mockRejectedValueOnce({});
+    vi.mocked(rejectUserService).mockResolvedValueOnce(apiOk(null, 'Solicitação rejeitada')).mockRejectedValueOnce({});
     const onSuccess = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(<UserButtonsHarness onSuccess={onSuccess} />);
+
+    expect(screen.getByText(/Rejeitar a solicitação de acesso de "Bia"/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Aprovar' }));
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith({ message: 'Usuário aprovado', color: 'green' }));
     expect(approveUserService).toHaveBeenCalledWith({ userId: 2 });
 
     await user.click(screen.getByRole('button', { name: 'Rejeitar' }));
-    await waitFor(() => expect(notifications.show).toHaveBeenCalledWith({ message: 'Usuário rejeitado', color: 'green' }));
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledWith({ message: 'Solicitação rejeitada', color: 'green' }));
     expect(rejectUserService).toHaveBeenCalledWith({ userId: 2 });
     expect(onSuccess).toHaveBeenCalledTimes(2);
 
@@ -391,7 +425,7 @@ describe('user logics', () => {
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Não foi possível aprovar o usuário.' })));
 
     await user.click(screen.getByRole('button', { name: 'Rejeitar' }));
-    await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Não foi possível rejeitar o usuário.' })));
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Não foi possível rejeitar a solicitação.' })));
   });
 });
 

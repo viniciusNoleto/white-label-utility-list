@@ -45,19 +45,20 @@ Fields, list items, object fields, and columns can be reordered by **drag and dr
 
 ### Users and access (`/admin/users`) — admins only
 
-- Anyone can sign up at `/auth/register`, after accepting a privacy notice (the acceptance time is stored). New accounts start as **pending** and cannot log in until an admin **approves** them. Admins can also reject an account, which revokes any sessions it already has, and see a distinct message when they try to log in.
+- Two tabs: **Users** (approved accounts with name, email, role and sign-up date) and **Pending requests**.
+- Anyone can sign up at `/auth/register`, after accepting a privacy notice (the acceptance time is stored). New accounts start as **pending** and cannot log in until an admin **approves** them. **Rejecting** a request simply deletes it — there is no "rejected" status; the person can sign up again.
 - Admins can **permanently delete** an account (e.g. a personal-data deletion request). Its sessions end immediately; records the person created stay in the list without an author.
-- An admin cannot reject or delete their own account, nor the last approved admin, so the system is never left without someone to approve access.
+- An admin cannot delete their own account, nor the last approved admin, so the system is never left without someone to approve access.
 - Two roles: `user` (records list) and `admin` (records list plus settings and user management).
 - The first admin account is created by the database seed (see below).
 
 ### Authentication
 
-- Opaque access token + refresh token pair, stored **only in `httpOnly`, `SameSite=Strict` cookies written by the server** (`libs/auth/cookies.ts`). Page JavaScript never sees or sends a token, so an XSS cannot read the 30-day refresh token; `SameSite=Strict` protects the API against CSRF. Cookies get `Secure` whenever the request arrived over HTTPS (`X-Forwarded-Proto` from nginx).
+- Opaque access token + refresh token pair, stored **only in `httpOnly`, `SameSite=Lax` cookies read and written by the server** (`libs/auth/cookies.ts`). Page JavaScript never reads, checks or sends a cookie or token, so an XSS cannot steal the 30-day refresh token; `SameSite=Lax` blocks cross-site API calls (CSRF) while still letting a link from another site open the app logged in. Cookies get `Secure` whenever the request arrived over HTTPS (`X-Forwarded-Proto` from Nginx Proxy Manager).
 - The access token is short-lived (2 minutes) and the refresh token lasts 30 days. Tokens are stored hashed (SHA-256) in the database.
-- Refresh tokens are rotated on use and grouped by token family. Rotation is **atomic** (a single conditional `UPDATE … RETURNING` inside a transaction): when two tabs, or a navigation and an API call, present the same refresh token at the same time, exactly one wins and the other is told to retry (`409`) instead of being treated as theft. A token reused **after** a 10-second grace window revokes its whole family.
-- Tokens are renewed transparently: on navigation by `proxy.ts`, and on API calls (including file downloads) by the HTTP client, which shares a single in-flight refresh between concurrent requests.
-- Login and sign-up are rate limited (per account and per IP); failed logins take the same time whether or not the email exists.
+- Sessions are renewed transparently: on **navigation** by `proxy.ts` (the access cookie expires 15 s before the token, so a missing cookie is the signal — no database hit otherwise), and on **API calls** (including file downloads) by the HTTP client: a `401` makes it call `POST /api/auth/token/refresh` (no body — the refresh token travels in the cookie) **once**, shared by every request that failed at the same time, and then retry. If renewal fails, the user is sent to the login page.
+- Refresh tokens are rotated on use and grouped by token family. Rotation is **atomic** (a single conditional `UPDATE … RETURNING` inside a transaction), and concurrent refreshes with the same token in one process share a single rotation. Across app replicas, the loser gets `409` and simply retries, instead of being treated as theft. A token reused **after** a 10-second grace window revokes its whole family.
+- **Rate limiting** on every API route (`libs/rateLimiter.ts`): counters in Redis (`REDIS_URL`, shared by every replica), or in memory when `REDIS_URL` is not set. Writes: 60/min, reads: 300/min per IP and route; login: 10 attempts per account+IP and 50 per IP every 15 minutes; sign-up: 10/hour per IP. Over the limit → `429` with `Retry-After`. Failed logins take the same time whether or not the email exists.
 - Dead token rows are cleaned up by `make db-cleanup-tokens` (schedule it daily, see *Operations*).
 
 ### Interface
@@ -101,14 +102,15 @@ cp .env.example .env
 | Variable | Description |
 |---|---|
 | `APP_ENV` | Selects the compose file used by the Makefile: `local`, `homolog`, or `production` (`docker-compose.${APP_ENV}.yml`). |
-| `APP_PORT` | Host port: the app itself in `local`, and nginx HTTP in `homolog`. `production` always uses ports 80 and 443. |
-| `APP_SSL_PORT` | **Homolog only.** Host port for nginx HTTPS (default `443`). |
+| `APP_PORT` | **Local only.** Host port for the app. Homolog and production publish no ports: traffic comes through Nginx Proxy Manager. |
+| `PROXY_NETWORK` | **Homolog/production.** External Docker network shared with Nginx Proxy Manager (default `proxy`). |
 | `NEXT_PUBLIC_APP_NAME` | Brand name shown in the UI. Defaults to `ListFlow`. Read at build time. |
 | `NEXT_PUBLIC_APP_DESCRIPTION` | Optional. Description used in the page metadata and the web manifest. |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database credentials. The Postgres container is created with these values. |
 | `POSTGRES_PORT` | Port Postgres listens on, and the port the app connects to. It is also published on the host in `local`. |
-| `POSTGRES_HOST` | Database host. Keep `white-label-utility-list-postgres` when using Docker, or use `localhost` when running without Docker. |
+| `POSTGRES_HOST` | Database host in `local`: keep `white-label-utility-list-postgres` with Docker, or use `localhost` without it. Homolog/production set it in the compose file. |
 | `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | First admin account, created by the seed. If any of them is empty, the seed skips admin creation. |
+| `REDIS_URL` | Rate limiter storage. Set by the compose files; leave it empty outside Docker to use in-memory counters (one process only). |
 
 > Fill in the `SEED_ADMIN_*` variables **before** installing. Otherwise no admin account will exist, and new sign-ups can only be approved by an admin.
 
@@ -140,24 +142,44 @@ Useful commands:
 
 ### 3. Deploying (homolog / production)
 
+Homolog and production run behind **[Nginx Proxy Manager](https://nginxproxymanager.com/)** (NPM), which handles domains, HTTPS certificates and the public ports 80/443. The app containers publish no ports on the host: NPM reaches the app through an external Docker network shared by both.
+
+Each environment has its own container, network and volume names (`white-label-utility-list-production-*`, `white-label-utility-list-homolog-*`), so homolog and production can run on the same host, behind the same NPM, from two separate checkouts with their own `.env`.
+
 Set `APP_ENV=homolog` or `APP_ENV=production` in `.env`, with strong database credentials, and then run:
 
 ```bash
 make build
-make up
+make up        # creates the PROXY_NETWORK network if it does not exist
 make db-seed   # first deploy only: creates the admin from SEED_ADMIN_*
 ```
 
-The app containers receive the variables from `.env` through `env_file` (the file itself never goes into an image), and `NEXT_PUBLIC_APP_NAME` is passed as a build argument because it is embedded in the client bundle at build time. If a database variable is missing, the app logs exactly which one.
+The app containers receive the variables from `.env` through `env_file` (the file itself never goes into an image), and the `NEXT_PUBLIC_*` variables are passed as build arguments because they are embedded in the client bundle at build time. If a database variable is missing, the app logs exactly which one.
 
-These environments run four containers:
+These environments run four containers (`<env>` is `homolog` or `production`):
 
 | Container | Role |
 |---|---|
-| `white-label-utility-list-migrate` | One-off container (`migrator` stage of `Dockerfile.deploy`) that applies pending migrations and exits. The app only starts after it exits successfully, so new code never runs against an old schema. It is also used for `make db-seed` and `make db-cleanup-tokens`. |
-| `white-label-utility-list-front` | The app (`runner` stage of `Dockerfile.deploy`): the Next.js standalone output (`node server.js`). It has a Docker health check on `GET /api/health` (app + database) and is not published on the host. Images are tagged with the git commit. |
-| `white-label-utility-list-server` | nginx (`configs/docker/nginx/`), the only container published on the host, acting as a reverse proxy for the app. It starts once the app is healthy and writes an access log (`make logs-server`). It has `certbot` installed for HTTPS and shows `nginx-502-page.html` while the app is down. Production publishes ports **80** and **443**. Homolog publishes **`APP_PORT`** (HTTP) and **`APP_SSL_PORT`** (HTTPS). |
-| `white-label-utility-list-postgres` | PostgreSQL. It is not published on the host. |
+| `white-label-utility-list-<env>-migrate` | One-off container (`migrator` stage of `Dockerfile.deploy`) that applies pending migrations and exits. The app only starts after it exits successfully, so new code never runs against an old schema. It is also used for `make db-seed` and `make db-cleanup-tokens`. |
+| `white-label-utility-list-<env>-front` | The app (`runner` stage of `Dockerfile.deploy`): the Next.js standalone output (`node server.js`) on port 3000. It has a Docker health check on `GET /api/health` (app + database). It joins the internal network and `PROXY_NETWORK`. Images are tagged with the git commit. |
+| `white-label-utility-list-<env>-postgres` | PostgreSQL. Not published on the host. |
+| `white-label-utility-list-<env>-redis` | Rate limiter counters. Not published on the host. |
+
+#### Nginx Proxy Manager
+
+1. Connect NPM to the shared network once (use the name of your NPM container):
+
+   ```bash
+   docker network create proxy            # or let `make up` create it
+   docker network connect proxy <npm-container>
+   ```
+
+   Or add the network to NPM's own compose file as an external network.
+2. In NPM, add a **Proxy Host** per environment:
+   - **Domain**: the environment's domain.
+   - **Scheme / Forward Hostname / Port**: `http` / `white-label-utility-list-<env>-front` / `3000`.
+   - **SSL**: request a Let's Encrypt certificate, enable **Force SSL** and **HTTP/2**.
+3. NPM sends `X-Forwarded-Proto` (auth cookies get `Secure` over HTTPS) and `X-Real-IP` (used by the rate limiter; only the proxy-appended entry of `X-Forwarded-For` is trusted). Do not publish the app port on the host: a client that reaches the app directly could set these headers itself.
 
 #### Shipping a new version and rolling back
 
@@ -168,38 +190,14 @@ make health                # healthy | starting | unhealthy
 make rollback tag=<commit> # back to a previous image, no rebuild
 ```
 
-Every `update-build` keeps the previous image on the machine (`docker image ls white-label-utility-list-front`), which is what makes `rollback` instant. Migrations are not reverted automatically: roll back only to a version compatible with the current schema. Additive migrations, like the ones in this project, are compatible.
+Every `update-build` keeps the previous image on the machine (`docker image ls white-label-utility-list-<env>-front`), which is what makes `rollback` instant. Migrations are not reverted automatically: roll back only to a version compatible with the current schema. Additive migrations, like the ones in this project, are compatible.
 
 #### Operations
 
 - **Health**: `GET /api/health` returns `200 {"status":"ok"}` when the app reaches the database and `503` otherwise. Point an uptime monitor at it.
-- **Logs**: `make logs` (app; server errors are logged with a `[route]` prefix) and `make logs-server` (nginx access/error log).
+- **Logs**: `make logs` (app; server errors are logged with a `[route]` prefix). Access logs are in Nginx Proxy Manager.
 - **Token cleanup**: schedule `make db-cleanup-tokens` daily (cron on the host).
-- **Backups**: the database lives in the `white-label-utility-list-postgres-data` volume. Back it up regularly, for example with a daily `docker exec white-label-utility-list-postgres pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > backup-$(date +%F).sql.gz`, and copy the files off the server.
-
-#### HTTPS
-
-The certificate is issued by Let's Encrypt with `certbot` inside the nginx container. Certificates are stored in the host's `/etc/letsencrypt/`, which is mounted into the container, so they survive rebuilds.
-
-1. Point the domain's DNS to the server and open the HTTP and HTTPS ports (80 and 443; in homolog, `APP_PORT` and `APP_SSL_PORT`). Let's Encrypt validates the domain over **port 80**, so in homolog `make certbot` only works with `APP_PORT=80`.
-2. In `configs/docker/nginx/conf/route.conf`, replace `server_name _;` with your domain, then run `make nginx-reload`.
-3. Issue the certificate:
-
-   ```bash
-   make certbot d=your-domain.com
-   ```
-
-   Certbot edits `route.conf`, which is mounted from the repository: it adds `listen 443 ssl`, the certificate paths, and the HTTP → HTTPS redirect. Then it reloads nginx.
-4. Certificates expire after 90 days. Schedule renewal on the host, for example with a weekly cron job running `make certbot-renew` from the project folder.
-
-Serve homolog and production over HTTPS. Auth cookies get the `Secure` flag when the request arrives over HTTPS (nginx forwards `X-Forwarded-Proto`), so login also works over plain HTTP while the certificate is not in place yet, but session cookies then travel unencrypted.
-
-| Command | Description |
-|---|---|
-| `make certbot d=<domain>` | Issue a certificate and configure nginx for HTTPS. |
-| `make certbot-renew` | Renew certificates that are close to expiring. |
-| `make nginx-reload` | Reload the nginx configuration. |
-| `make logs-server` | Show the nginx container logs. |
+- **Backups**: the database lives in the `white-label-utility-list-<env>-postgres-data` volume. Back it up regularly, for example with a daily `docker exec white-label-utility-list-production-postgres pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > backup-$(date +%F).sql.gz`, and copy the files off the server.
 
 ## Database
 
@@ -228,7 +226,7 @@ npm run lint              # ESLint
 npm run typecheck         # Next route types + tsc
 ```
 
-**Integration tests** run the Route Handlers and `libs/` (token rotation and concurrency, cookies, rate limit, validation, filters, settings integrity, user management) against a real database. They **truncate the tables**, so they refuse to run unless `POSTGRES_DB` contains `test`. A disposable database is enough:
+**Integration tests** run the Route Handlers and `libs/` (token rotation and concurrency, session renewal in the proxy, cookies, rate limit, validation, filters, settings integrity, user management) against a real database. They **truncate the tables**, so they refuse to run unless `POSTGRES_DB` contains `test`. A disposable database is enough:
 
 ```bash
 docker run -d --rm --name wlul-test-pg -p 55432:5432 \
@@ -263,17 +261,18 @@ app/                  Routes (App Router)
   auth/               Login and registration
   api/                Route Handlers (auth, list-records, list-config, settings, admin)
 components/           Global components (form wrappers, table, layout, utils)
-resources/{module}/   One module per API resource: models, enums, services, logics, schemas
-db/                   Drizzle schema, migrations, and seed
-libs/                 Server-side helpers (auth, db, API envelope, filters, validation)
+resources/{module}/   One module per resource: models, enums, services, logics, schemas, and
+                      repositories (the only server code that talks to the database)
+db/                   Database client, Drizzle schema, migrations, and seed
+libs/                 Server-side helpers (session, rate limiter, Redis, API envelope, filters, validation)
 locales/              Translations
-configs/docker/       Dockerfiles (app: local and deploy) and nginx config (homolog / production)
+configs/docker/       Dockerfiles (app: local and deploy)
 tests/                Unit (Vitest), integration (Vitest + PostgreSQL) and end-to-end (Playwright) tests
 .github/workflows/    CI
-proxy.ts              Route guard and SSR token renewal
+proxy.ts              Session renewal on page navigation (SSR)
 ```
 
-Coding conventions for contributors (and AI agents) are documented in `AGENTS.md` and `.claude/rules/`.
+Coding conventions for contributors (and AI agents) are documented in `AGENTS.md` and `.agents/rules/`.
 
 ## License
 

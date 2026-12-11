@@ -1,21 +1,21 @@
-# `-include`: sem .env o make não quebra antes de mostrar o erro útil (ver `check-env`).
 -include .env
 
 MAKEFLAGS += --no-print-directory
 
 DOCKERFILE := docker-compose.${APP_ENV}.yml
-APP_NAME := white-label-utility-list-front
-SERVER_NAME := white-label-utility-list-server
-MIGRATE_NAME := white-label-utility-list-migrate
-
-# Em homolog/produção a imagem do app é só o output standalone (sem drizzle-kit/tsx):
-# migração, seed e limpeza rodam no container de uso único `migrate`.
 IS_DEPLOY := $(filter homolog production,$(APP_ENV))
+PREFIX := white-label-utility-list$(if $(IS_DEPLOY),-$(APP_ENV))
+APP_NAME := $(PREFIX)-front
+MIGRATE_NAME := $(PREFIX)-migrate
+PROXY_NETWORK ?= proxy
 IMAGE_TAG ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo latest)
 
 check-env:
 	@test -f .env || (echo "Arquivo .env não encontrado. Rode: cp .env.example .env" && exit 1)
 	@test -n "$(APP_ENV)" || (echo "APP_ENV não definido no .env (local, homolog ou production)." && exit 1)
+
+proxy-network:
+	@docker network inspect $(PROXY_NETWORK) > /dev/null 2>&1 || docker network create $(PROXY_NETWORK)
 
 f :=
 art:
@@ -64,6 +64,7 @@ watch:
 	@docker compose -f $(DOCKERFILE) up
 
 clear-up:
+	@$(if $(IS_DEPLOY),make proxy-network)
 	@docker compose -f $(DOCKERFILE) up -d
 
 up:
@@ -77,17 +78,13 @@ restart:
 	@make down
 	@make up
 
-# Nova versão do app: builda imagens tagueadas pelo commit, migra o banco e só então troca o container.
-# A tag anterior continua na máquina — é o que permite o `make rollback`.
 update-build:
 	@IMAGE_TAG=$(IMAGE_TAG) docker compose -f $(DOCKERFILE) build $(MIGRATE_NAME) $(APP_NAME)
 	@IMAGE_TAG=$(IMAGE_TAG) docker compose -f $(DOCKERFILE) run --rm $(MIGRATE_NAME)
 	@IMAGE_TAG=$(IMAGE_TAG) docker compose -f $(DOCKERFILE) up -d --no-deps $(APP_NAME)
 	@echo "App rodando com a imagem $(APP_NAME):$(IMAGE_TAG)"
 
-# Volta o app para uma imagem já buildada, sem rebuild: make rollback tag=<commit curto>
-# Atenção: migrações não são revertidas automaticamente — só faça rollback para uma
-# versão compatível com o schema atual (migrações aditivas, como as deste projeto, são).
+# Migrações não são revertidas: só volte para uma versão compatível com o schema atual.
 tag :=
 rollback:
 	@test -n "$(tag)" || (echo "Uso: make rollback tag=<commit>   (tags disponíveis: docker image ls $(APP_NAME))" && exit 1)
@@ -102,7 +99,7 @@ exec:
 	@docker compose -f $(DOCKERFILE) exec $(APP_NAME) $(c)
 
 in-front:
-	@docker compose -f $(DOCKERFILE) exec -it white-label-utility-list-front /bin/sh
+	@docker compose -f $(DOCKERFILE) exec -it $(APP_NAME) /bin/sh
 
 lint:
 	@make exec c="npm run lint"
@@ -112,19 +109,6 @@ typecheck:
 
 test:
 	@make exec c="npm test"
-
-logs-server:
-	@docker logs $(SERVER_NAME)
-
-d :=
-certbot:
-	@docker compose -f $(DOCKERFILE) exec $(SERVER_NAME) certbot --nginx -d $(d)
-
-certbot-renew:
-	@docker compose -f $(DOCKERFILE) exec $(SERVER_NAME) certbot renew --nginx
-
-nginx-reload:
-	@docker compose -f $(DOCKERFILE) exec $(SERVER_NAME) nginx -s reload
 
 s :=
 t :=

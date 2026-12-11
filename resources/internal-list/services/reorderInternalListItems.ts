@@ -5,7 +5,6 @@ export type ReorderInternalListItemsServicePayload = {
   changes: { id: number; position: number }[];
 };
 
-/** Reorder em lote — o servidor aplica todas as posições numa transação (tudo ou nada). */
 export function reorderInternalListItemsService({ listId, body }: { listId: number } & PayloadBody<ReorderInternalListItemsServicePayload>) {
   return appClient.patch<null>(`/api/settings/lists/${listId}/items/reorder`, { body });
 }

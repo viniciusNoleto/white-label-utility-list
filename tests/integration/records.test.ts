@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { db } from '@/libs/db';
+import { db } from '@/db/client';
 import { internalListItems, internalLists, listColumns, listFields, listRecords, objectFields, objects } from '@/db/schema';
 import { GET as listRecordsGet, POST as listRecordsPost } from '@/app/api/list-records/route';
 import { PUT as listRecordPut } from '@/app/api/list-records/[id]/route';
@@ -57,7 +57,6 @@ describe('record validation on the server', () => {
 
     const { body } = await post(cookie, { titulo: 'A', valor: '', data: '' });
 
-    // O yup.string() do formulário reprova null: uma data vazia gravada como null impedia editar o registro.
     expect(body.data.values).toEqual({ titulo: 'A', status: '', valor: null, data: '', responsavel: null });
   });
 
@@ -89,6 +88,35 @@ describe('record validation on the server', () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data.values).toMatchObject({ titulo: 'B', campo_excluido: 'histórico' });
+  });
+});
+
+describe('masked text fields', () => {
+  it('stores only the raw value and rejects incomplete or already formatted values', async () => {
+    const { cookie } = await createAuthenticated();
+    await db.insert(listFields).values({ key: 'cpf', label: 'CPF', type: 'text', mask: '999.999.999-99' });
+
+    const created = await post(cookie, { cpf: '12345678901' });
+
+    expect(created.status).toBe(201);
+    expect(created.body.data.values).toEqual({ cpf: '12345678901' });
+    expect((await post(cookie, { cpf: '1234' })).status).toBe(422);
+    expect((await post(cookie, { cpf: '123.456.789-01' })).status).toBe(422);
+    expect((await post(cookie, { cpf: '' })).status).toBe(201);
+  });
+
+  it('on update, keeps a value saved before the mask existed as long as it is unchanged', async () => {
+    const { cookie } = await createAuthenticated();
+    await db.insert(listFields).values({ key: 'cpf', label: 'CPF', type: 'text', mask: '999.999.999-99' });
+
+    const [record] = await db.insert(listRecords).values({ values: { cpf: 'legado' } }).returning();
+    const update = (cpf: string) => listRecordPut(
+      apiRequest(`/api/list-records/${record.id}`, { method: 'PUT', cookie, body: { values: { cpf } } }),
+      routeParams({ id: String(record.id) }),
+    );
+
+    expect((await update('legado')).status).toBe(200);
+    expect((await update('outro')).status).toBe(422);
   });
 });
 

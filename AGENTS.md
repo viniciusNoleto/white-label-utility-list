@@ -4,71 +4,33 @@
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
-# Regras do projeto (`.claude/rules/`)
+# Manual das rules (`.agents/rules/`)
 
-Cada arquivo em `.claude/rules/` documenta a interface exata, o comportamento interno e os padrões corretos de um componente ou convenção do projeto. **Não infira a API pelo nome do componente** — os wrappers divergem do Mantine/React puro (ex: `onChange` recebe o valor já extraído, não o evento). Consulte a regra correspondente antes de escrever ou revisar código que toque nesses pontos.
+As rules descrevem convenções e APIs próprias do projeto (os wrappers divergem do Mantine/React puro). **Não leia todas**: ache abaixo o que a tarefa toca e leia só as rules indicadas, antes de escrever ou revisar o código.
 
-## Formatação JSX/TSX
+## Sempre
 
-- Qualquer arquivo `.tsx` → `tsx-patterns.md` (atributos em linha própria, texto em linha própria, linha em branco entre elementos irmãos).
+- `comments.md` — antes de escrever qualquer comentário (regra: quase nunca).
+- Não existe `src/`: `@/src/*` e `@/*` apontam para a raiz.
 
-## Componentes de formulário
+## Quando ler cada rule
 
-| Ao usar... | Leia |
+| Se a tarefa... | Leia |
 |---|---|
-| `<form>` / submit | `components-form.md` |
-| Layout/responsividade de campos (`form-grid`, spans) | `form-grid.md` |
-| `FormTextInput`, `FormPassword`, `FormTextarea`, `FormNumberInput` | `components-form-inputs.md` |
-| `FormSelect` | `components-form-select.md` |
-| `FormSwitch` (campo booleano) | `components-form-switch.md` |
-| `FormDatePicker` (single / multiple / range) | `components-form-date.md` |
-| `FormButton` (com tooltip/ícone) | `components-form-button.md` |
-| `FormAutocomplete` (busca remota com debounce) | `components-form-autocomplete.md` |
-| Qualquer formulário com validação Yup + `useMutation` | `validated-form.md` |
+| cria ou edita qualquer `.tsx`, ou adiciona texto de interface | `tsx-patterns.md` |
+| cria arquivo/pasta novo ou não sabe onde algo deve ficar | `file-organization.md` |
+| usa inputs, selects, datas, switch, botões ou `<Form>`, ou monta layout de campos | `components-form.md` |
+| usa renderização condicional, itera array no JSX, painel branco (card) ou aba montada uma vez | `components-utils.md` |
+| exibe uma tabela, ações por linha ou reordenação por arrastar | `components-utils-table.md` |
+| cria uma ação do usuário (criar, editar, excluir, aprovar...) ou um formulário com validação | `resources-logic.md` |
+| chama um endpoint do client, cria ou altera model, interface (principalmente com campo array) ou enum | `resources-services.md` |
+| cria uma rota/página do front | `page-view-hydration.md` |
+| mexe na lista paginada com filtros | `paginated-list.md` |
+| cria ou edita Route Handler (`app/api/**`) ou schema Drizzle | `api-routes.md` + `resources-repositories.md` |
+| lê ou grava no banco, cria arquivo de servidor, script ou migração | `resources-repositories.md` |
+| envolve login, logout, cadastro, cookies, renovação de sessão ou "quem está logado" | `session.md` |
 
-## Componentes utilitários
+Combinações comuns:
 
-| Ao usar... | Leia |
-|---|---|
-| Renderização condicional (substitui `&&` / ternário) | `components-utils-if.md` |
-| Iteração de array em JSX (substitui `.map()`) | `components-utils-for.md` |
-| Painel branco com borda/sombra | `components-utils-card.md` |
-| Aba/seção que deve ser montada uma única vez | `components-utils-loader.md` |
-| Tabela de dados (com ou sem paginação) | `components-utils-table.md` |
-
-## Páginas e listas
-
-- Lista paginada com filtros e refetch manual → `paginated-list.md`.
-
-## Resources (módulos de API em `resources/{recurso}/`)
-
-> Não existe pasta `src/`: o alias `@/src/*` (e `@/*`) aponta para a raiz do projeto (`tsconfig.json`). Caminhos de arquivo são relativos à raiz (`resources/...`, `utils/...`); imports podem usar `@/src/...`.
-
-| Ao criar/editar... | Leia |
-|---|---|
-| Estrutura de pastas de um módulo novo ou existente | `file-organization.md` |
-| `models/{Recurso}.ts` (interface `I{Recurso}` / classe opcional) | `resources-models.md` |
-| `enums/{Recurso}.ts` (slugs vindos/enviados para a API) | `resources-enums.md` |
-| `services/{verbo}{Recurso}.ts` (chamada HTTP) | `resources-services.md` |
-| `logics/{Acao}.tsx` (hook + UI de create/update/disable/etc.) | `resources-logic.md` |
-
-## API (Route Handlers e models)
-
-| Ao criar/editar... | Leia |
-|---|---|
-| Route Handlers (`app/api/**`) ou schemas Drizzle (`db/schema/`) | `api-response-format.md` |
-| Interfaces de model (`resources/*/models/*.ts`) | `api-response-format.md` |
-
-## Regra geral
-
-Se a tarefa envolve qualquer componente ou padrão listado acima, leia a regra **antes** de escrever código — ela define nomes de função obrigatórios, convenções de nomenclatura e erros comuns que não são óbvios a partir do código já existente.
-
-## Lado servidor (Route Handlers, `libs/`)
-
-- **Autenticação**: os tokens vivem só em cookies `httpOnly` escritos pelo servidor (`libs/auth/cookies.ts`). O client nunca lê nem envia token; rotas de API autenticam com `requireApiUser`/`requireApiAdmin` (cookie). Não reintroduza `Authorization: Bearer` nem `document.cookie` para tokens.
-- **Rotação de refresh**: sempre via `rotateSession` (atômico). Não faça SELECT-then-UPDATE em tokens.
-- **Escritas múltiplas** (reorder, partes de objeto, rejeitar/excluir usuário): uma transação (`db.transaction`). Erros esperados dentro dela: `throw new ApiRouteError(message, status)` (`libs/api.ts`) para rollback + resposta certa.
-- **Tipos de campo**: use `LIST_FIELD_TYPES`/`OBJECT_SUB_FIELD_TYPES` de `libs/settings.ts` — nunca uma lista local.
-- **Ids de rota**: `parseRouteId` (`libs/api.ts`); corpo vazio num PUT é 422, não `.set({})`.
-- **Testes**: mudança em `libs/` ou `app/api/` vem com teste em `tests/integration/` (Postgres real; `npm run test:integration`, ver README).
-
+- **Nova tela de CRUD**: `page-view-hydration.md`, `resources-services.md`, `resources-logic.md`, `components-form.md`, `components-utils-table.md`, `tsx-patterns.md`.
+- **Novo endpoint**: `api-routes.md`, `resources-repositories.md` (+ `resources-services.md` para o service do client).

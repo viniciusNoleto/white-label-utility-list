@@ -12,10 +12,10 @@ import { DynamicRecordFields } from '@/src/app/(protected)/list/_components/Dyna
 import { buildListRecordSchema, normalizeListRecordValues } from '@/src/app/(protected)/list/_components/dynamicSchema';
 import { updateListRecordService } from '../services/updateListRecord';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
-import type { IInternalList } from '@/src/resources/internal-list/models/InternalList';
-import type { IObject } from '@/src/resources/object/models/Object';
+import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
+import type { ObjectModel } from '@/src/resources/object/models/Object';
 
-export function useUpdateListRecordLogicData({ recordId, fields, objects, onSuccess }: { recordId: number; fields: IListField[]; objects: IObject[]; onSuccess: () => void }) {
+export function useUpdateListRecordLogicData({ recordId, fields, objects, onSuccess }: { recordId: number; fields: IListField[]; objects: ObjectModel[]; onSuccess: () => void }) {
   const { t, i18n } = useTranslation();
 
   const updateListRecordSchema = useMemo(() => buildListRecordSchema(fields, objects, t), [fields, objects, t]);
@@ -52,8 +52,8 @@ export function UpdateListRecordLogicComponent({
 }: {
   logicData: ReturnType<typeof useUpdateListRecordLogicData>;
   fields: IListField[];
-  internalLists: IInternalList[];
-  objects: IObject[];
+  internalLists: InternalList[];
+  objects: ObjectModel[];
   onCancel: () => void;
 }) {
   const { t } = useTranslation();

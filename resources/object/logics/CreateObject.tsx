@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import * as yup from 'yup';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Form } from '@/src/components/form/Form';
 import { FormButton } from '@/src/components/form/Button';
@@ -12,8 +12,8 @@ import { useValidatedFormState } from '@/src/utils/state';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { createObjectService } from '../services/createObject';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
-import { ObjectPartsEditor, validatePartDrafts, type ObjectPartDraft } from './ObjectPartsEditor';
-import type { IInternalList } from '@/src/resources/internal-list/models/InternalList';
+import { ObjectPartsEditor, useObjectPartsValidatedFormState } from './ObjectPartsEditor';
+import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
 
 export function useCreateObjectLogicData({ onSuccess }: { onSuccess: () => void }) {
   const { t, i18n } = useTranslation();
@@ -24,20 +24,20 @@ export function useCreateObjectLogicData({ onSuccess }: { onSuccess: () => void 
   }), [t]);
 
   const createObjectValidatedFormState = useValidatedFormState(createObjectSchema);
-  const [createObjectParts, setCreateObjectParts] = useState<ObjectPartDraft[]>([]);
-  const [createObjectPartsError, setCreateObjectPartsError] = useState<string | null>(null);
+  const createObjectPartsValidatedFormState = useObjectPartsValidatedFormState();
 
   const createObjectMutation = useMutation({
     mutationFn: async () => {
-      // Objeto e partes vão juntos: o servidor cria tudo numa transação (ou nada).
       return createObjectService({
         body: {
           ...createObjectValidatedFormState.state,
-          fields: createObjectParts.map(part => ({
-            key: part.key,
-            label: part.label,
+          fields: createObjectPartsValidatedFormState.state.parts.map(part => ({
+            key: part.key.trim(),
+            label: part.label.trim(),
             type: part.type,
             required: part.required,
+            full_width: part.full_width,
+            mask: part.type === EListFieldType.TEXT ? (part.mask.trim() || null) : null,
             internal_list_id: part.type === EListFieldType.SELECT ? part.internal_list_id : null,
           })),
         },
@@ -59,16 +59,13 @@ export function useCreateObjectLogicData({ onSuccess }: { onSuccess: () => void 
   function createObjectReset() {
     createObjectValidatedFormState.setState(createObjectSchema.getDefault());
     createObjectValidatedFormState.setErrors({});
-    setCreateObjectParts([]);
-    setCreateObjectPartsError(null);
+    createObjectPartsValidatedFormState.setState({ parts: [] });
+    createObjectPartsValidatedFormState.setErrors({});
   }
 
   return {
     createObjectValidatedFormState,
-    createObjectParts,
-    setCreateObjectParts,
-    createObjectPartsError,
-    setCreateObjectPartsError,
+    createObjectPartsValidatedFormState,
     createObjectMutation,
     createObjectReset,
   };
@@ -80,26 +77,20 @@ export function CreateObjectLogicComponent({
   onCancel,
 }: {
   logicData: ReturnType<typeof useCreateObjectLogicData>;
-  internalLists: IInternalList[];
+  internalLists: InternalList[];
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
 
   const {
     createObjectValidatedFormState: { field: objectField, validate: validateObject },
-    createObjectParts,
-    setCreateObjectParts,
-    createObjectPartsError,
-    setCreateObjectPartsError,
+    createObjectPartsValidatedFormState,
     createObjectMutation: { mutate: createObject, isPending: createObjectIsPending },
   } = logicData;
 
   async function submit() {
-    if (!await validateObject()) return;
-
-    const partsError = validatePartDrafts(createObjectParts, t);
-    setCreateObjectPartsError(partsError);
-    if (partsError) return;
+    const [objectIsValid, partsAreValid] = await Promise.all([validateObject(), createObjectPartsValidatedFormState.validate()]);
+    if (!objectIsValid || !partsAreValid) return;
 
     createObject();
   }
@@ -129,16 +120,9 @@ export function CreateObjectLogicComponent({
       </div>
 
       <ObjectPartsEditor
-        parts={createObjectParts}
-        onChange={setCreateObjectParts}
+        validatedFormState={createObjectPartsValidatedFormState}
         internalLists={internalLists}
       />
-
-      {createObjectPartsError ? (
-        <p className="text-sm text-red-600">
-          {createObjectPartsError}
-        </p>
-      ) : null}
 
       <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
         <FormButton

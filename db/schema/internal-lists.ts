@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { pgTable, serial, varchar } from 'drizzle-orm/pg-core';
 
 export const internalLists = pgTable('internal_lists', {

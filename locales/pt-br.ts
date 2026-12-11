@@ -33,22 +33,35 @@ const ptBR = {
   },
 
   errorBoundary: {
+    eyebrow: 'Falha no sistema',
     title: 'Algo deu errado.',
     description: 'Recarregue a página ou entre em contato com o suporte.',
     retry: 'Tentar novamente',
+    home: 'Voltar ao início',
+    reference: 'Referência',
   },
 
   notFound: {
+    eyebrow: 'Endereço inválido',
     title: 'Página não encontrada',
     description: 'O endereço que você abriu não existe ou foi movido.',
     back: 'Voltar ao início',
   },
 
   home: {
-    subtitle: 'Sistema genérico e configurável de listagem',
-    description: 'Crie contas, aguarde a aprovação de um administrador e gerencie listas totalmente configuráveis — campos, colunas e listas de opções, tudo sem precisar mexer em código.',
     ctaPrimary: 'Entrar',
     ctaSecondary: 'Criar conta',
+  },
+
+  archive: {
+    eyebrow: 'Sistema de registros',
+    headline: 'Cada registro no seu lugar.',
+    description: 'Campos, colunas e listas de opções definidos pela administração. Consulta com filtros por coluna e exportação em planilha.',
+    facts: {
+      approval: 'Acesso liberado por um administrador',
+      session: 'Sessão protegida no servidor',
+      export: 'Exportação em planilha (.xlsx)',
+    },
   },
 
   header: {
@@ -68,16 +81,19 @@ const ptBR = {
 
   nav: {
     list: 'Lista',
-    approvals: 'Aprovações',
+    users: 'Usuários',
     settings: 'Configurações',
+    recordsSection: 'Registros',
+    adminSection: 'Administração',
   },
 
   auth: {
     login: {
       title: 'Entrar',
-      subtitle: 'Acesse sua conta para continuar',
-      email: { label: 'E-mail', placeholder: 'seu@email.com' },
-      password: { label: 'Senha', placeholder: '••••••••' },
+      eyebrow: 'Acesso restrito',
+      subtitle: 'Informe suas credenciais para acessar o sistema',
+      email: { label: 'E-mail', placeholder: 'Escreva seu e-mail' },
+      password: { label: 'Senha', placeholder: 'Escreva sua senha' },
       submit: 'Entrar',
       registerPrompt: 'Ainda não tem uma conta?',
       registerLink: 'Cadastre-se',
@@ -92,10 +108,11 @@ const ptBR = {
     },
     register: {
       title: 'Criar conta',
+      eyebrow: 'Solicitação de acesso',
       subtitle: 'Sua conta será revisada por um administrador',
-      name: { label: 'Nome', placeholder: 'Seu nome completo' },
-      email: { label: 'E-mail', placeholder: 'seu@email.com' },
-      password: { label: 'Senha', placeholder: '••••••••' },
+      name: { label: 'Nome', placeholder: 'Escreva seu nome' },
+      email: { label: 'E-mail', placeholder: 'Escreva seu e-mail' },
+      password: { label: 'Senha', placeholder: 'Escreva sua senha' },
       privacy: {
         label: 'Li e aceito o aviso de privacidade',
         description: 'Seu nome e e-mail são usados apenas para controlar o acesso a este sistema. Você pode pedir a exclusão da sua conta a um administrador a qualquer momento.',
@@ -123,31 +140,37 @@ const ptBR = {
   admin: {
     users: {
       page: {
-        title: 'Aprovações de conta',
-        subtitle: 'Aprove ou rejeite solicitações de acesso ao sistema',
+        title: 'Usuários',
+        subtitle: 'Contas com acesso ao sistema e solicitações aguardando aprovação',
       },
       tabs: {
-        pending: 'Pendentes',
-        approved: 'Aprovados',
-        rejected: 'Rejeitados',
+        users: 'Usuários',
+        pending: 'Solicitações pendentes',
       },
       table: {
         empty: 'Nenhum usuário encontrado.',
+        pendingEmpty: 'Nenhuma solicitação pendente.',
         columns: {
           name: 'Nome',
           email: 'E-mail',
-          status: 'Status',
+          role: 'Perfil',
+          createdAt: 'Cadastro',
+          requestedAt: 'Solicitado em',
         },
       },
-      status: {
-        pending: 'Pendente',
-        approved: 'Aprovado',
-        rejected: 'Rejeitado',
+      roles: {
+        admin: 'Administrador',
+        user: 'Usuário',
       },
+      you: 'você',
       actions: {
         approve: 'Aprovar',
         reject: 'Rejeitar',
         delete: 'Excluir',
+      },
+      reject: {
+        title: 'Rejeitar solicitação',
+        confirm: 'Rejeitar a solicitação de acesso de "{{name}}"? A solicitação é apagada — se precisar, a pessoa pode se cadastrar de novo.',
       },
       delete: {
         title: 'Excluir usuário',
@@ -155,7 +178,7 @@ const ptBR = {
       },
       notifications: {
         approveError: 'Não foi possível aprovar o usuário.',
-        rejectError: 'Não foi possível rejeitar o usuário.',
+        rejectError: 'Não foi possível rejeitar a solicitação.',
         deleteError: 'Não foi possível excluir o usuário.',
       },
     },
@@ -198,16 +221,18 @@ const ptBR = {
           update: 'Editar campo',
           delete: 'Excluir campo',
         },
-        label: { label: 'Rótulo', placeholder: 'Ex: Solicitante' },
-        key: { label: 'Chave', placeholder: 'ex: solicitante', description: 'Identificador interno, único, em minúsculas (a-z, 0-9, _). Não pode ser alterado depois.' },
+        label: { label: 'Rótulo', placeholder: 'Escreva um rótulo' },
+        key: { label: 'Chave', placeholder: 'Escreva uma chave', description: 'Identificador interno, único, em minúsculas (a-z, 0-9, _). Não pode ser alterado depois.' },
         type: { label: 'Tipo' },
         required: { label: 'Campo obrigatório' },
-        internalList: { label: 'Lista', placeholder: 'Selecione a lista de opções' },
-        object: { label: 'Objeto', placeholder: 'Selecione o objeto' },
+        mask: { label: 'Máscara', placeholder: 'Ex.: 999.999.999-99', description: 'Opcional. Use 9 para dígito, a para letra e * para letra ou dígito; os demais caracteres são fixos e não são salvos.' },
+        internalList: { label: 'Lista', placeholder: 'Escolha uma lista' },
+        object: { label: 'Objeto', placeholder: 'Escolha um objeto' },
         validation: {
           keyRequired: 'Chave é obrigatória',
           keyFormat: 'Use apenas letras minúsculas, números e "_"',
           labelRequired: 'Rótulo é obrigatório',
+          maskInvalid: 'A máscara precisa ter ao menos um caractere editável (9, a, A, * ou #) e no máximo 100 caracteres',
         },
         delete: {
           confirm: 'Tem certeza que deseja excluir o campo "{{label}}"? Os dados já preenchidos deste campo serão preservados nos registros existentes, mas ele deixará de aparecer nos formulários.',
@@ -235,9 +260,9 @@ const ptBR = {
           update: 'Editar coluna',
           delete: 'Excluir coluna',
         },
-        field: { label: 'Campo', placeholder: 'Selecione o campo' },
-        subPath: { label: 'Subcampo', placeholder: 'Selecione o subcampo' },
-        label: { label: 'Rótulo da coluna', placeholder: 'Ex: Endereço' },
+        field: { label: 'Campo', placeholder: 'Escolha um campo' },
+        subPath: { label: 'Subcampo', placeholder: 'Escolha um subcampo' },
+        label: { label: 'Rótulo da coluna', placeholder: 'Escreva um rótulo' },
         validation: {
           fieldRequired: 'Campo é obrigatório',
           labelRequired: 'Rótulo é obrigatório',
@@ -258,13 +283,13 @@ const ptBR = {
         table: { empty: 'Nenhuma lista cadastrada.' },
         item: {
           label: 'Novo item',
-          placeholder: 'Digite um nome...',
+          placeholder: 'Escreva um nome',
           empty: 'Nenhum item nesta lista.',
           count_one: '{{count}} item',
           count_other: '{{count}} itens',
           color: {
             label: 'Cor',
-            placeholder: 'Selecione uma cor',
+            placeholder: 'Escolha uma cor',
             options: {
               gray: 'Cinza',
               red: 'Vermelho',
@@ -296,8 +321,8 @@ const ptBR = {
           updateItem: 'Editar item',
           delete: 'Excluir lista',
         },
-        name: { label: 'Nome da lista', placeholder: 'Ex: Responsáveis' },
-        key: { label: 'Chave', placeholder: 'ex: responsaveis', description: 'Identificador interno, único, em minúsculas (a-z, 0-9, _).' },
+        name: { label: 'Nome da lista', placeholder: 'Escreva um nome' },
+        key: { label: 'Chave', placeholder: 'Escreva uma chave', description: 'Identificador interno, único, em minúsculas (a-z, 0-9, _).' },
         validation: {
           keyRequired: 'Chave é obrigatória',
           keyFormat: 'Use apenas letras minúsculas, números e "_"',
@@ -327,8 +352,8 @@ const ptBR = {
           editParts: 'Editar partes — {{name}}',
           delete: 'Excluir objeto',
         },
-        name: { label: 'Nome do objeto', placeholder: 'Ex: Pessoa' },
-        key: { label: 'Chave', placeholder: 'ex: pessoa', description: 'Identificador interno, único, em minúsculas (a-z, 0-9, _).' },
+        name: { label: 'Nome do objeto', placeholder: 'Escreva um nome' },
+        key: { label: 'Chave', placeholder: 'Escreva uma chave', description: 'Identificador interno, único, em minúsculas (a-z, 0-9, _).' },
         validation: {
           keyRequired: 'Chave é obrigatória',
           keyFormat: 'Use apenas letras minúsculas, números e "_"',
@@ -343,13 +368,15 @@ const ptBR = {
         },
         fields: {
           table: { empty: 'Nenhum campo cadastrado.' },
-          label: { placeholder: 'Rótulo' },
-          key: { placeholder: 'chave' },
+          label: { placeholder: 'Escreva um rótulo' },
+          key: { placeholder: 'Escreva uma chave' },
           required: { label: 'Campo obrigatório' },
+          mask: { placeholder: 'Máscara (opcional), ex.: 999.999.999-99' },
         },
         parts: {
           label: 'Partes',
-          actions: { add: 'Parte', edit: 'Editar partes', save: 'Salvar objeto' },
+          width: { auto: 'Largura automática', full: 'Ocupar a linha inteira' },
+          actions: { add: 'Parte', edit: 'Editar partes', save: 'Salvar objeto', reorder: 'Arrastar para reordenar' },
           empty: 'Adicione a primeira parte — por exemplo "Nome".',
           count_one: '{{count}} parte',
           count_other: '{{count}} partes',
@@ -357,6 +384,9 @@ const ptBR = {
             labelRequired: 'Rótulo é obrigatório',
             keyRequired: 'Chave é obrigatória',
             keyFormat: 'Use apenas letras minúsculas, números e "_"',
+            labelMax: 'Use no máximo 150 caracteres',
+            keyMax: 'Use no máximo 100 caracteres',
+            keyDuplicated: 'Já existe uma parte com essa chave',
             internalListRequired: 'Selecione uma lista',
           },
           notifications: {
@@ -370,12 +400,13 @@ const ptBR = {
 
   list: {
     page: {
+      eyebrow: 'Registros',
       title: 'Lista',
       subtitle: 'Gerencie os registros da tabela principal',
     },
     actions: { new: 'Novo registro', export: 'Exportar' },
-    filters: { column: 'Selecione a coluna', search: 'Pesquisar...', add: 'Adicionar filtro', remove: 'Remover filtro' },
-    table: { empty: 'Nenhum registro encontrado.' },
+    filters: { column: 'Escolha uma coluna', value: 'Escolha um valor', search: 'Pesquisar...', add: 'Adicionar filtro', remove: 'Remover filtro' },
+    table: { empty: 'Nenhum registro encontrado.', copy: { masked: 'Com máscara', raw: 'Sem máscara', copied: 'Copiado' } },
     modals: {
       create: 'Novo registro',
       update: 'Editar registro',
@@ -406,8 +437,8 @@ const ptBR = {
     form: {
       validation: {
         required: 'O campo "{{label}}" é obrigatório',
+        mask: 'Preencha o campo "{{label}}" por completo',
       },
-      select: { placeholder: 'Selecione uma opção' },
       objectBadge: 'Objeto',
     },
     notifications: {

@@ -2,33 +2,31 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormButton } from '@/src/components/form/Button';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { syncObjectFieldsService } from '../services/syncObjectFields';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
-import { ObjectPartsEditor, objectFieldsToPartDrafts, validatePartDrafts, type ObjectPartDraft } from './ObjectPartsEditor';
-import type { IObject } from '../models/Object';
-import type { IInternalList } from '@/src/resources/internal-list/models/InternalList';
+import { ObjectPartsEditor, objectFieldsToPartDrafts, useObjectPartsValidatedFormState } from './ObjectPartsEditor';
+import type { ObjectModel } from '../models/Object';
+import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
 
-export function useUpdateObjectPartsLogicData({ object, onSuccess }: { object: IObject; onSuccess: () => void }) {
+export function useUpdateObjectPartsLogicData({ object, onSuccess }: { object: ObjectModel; onSuccess: () => void }) {
   const { t, i18n } = useTranslation();
-  const [updateObjectParts, setUpdateObjectParts] = useState<ObjectPartDraft[]>(() => objectFieldsToPartDrafts(object.fields));
-  const [updateObjectPartsError, setUpdateObjectPartsError] = useState<string | null>(null);
+  const updateObjectPartsValidatedFormState = useObjectPartsValidatedFormState();
 
   const updateObjectPartsMutation = useMutation({
-    // A lista inteira vai numa requisição só; o servidor remove, atualiza, cria e
-    // reposiciona as partes numa transação (antes eram N requisições paralelas).
     mutationFn: () => syncObjectFieldsService({
       objectId: object.id,
       body: {
-        fields: updateObjectParts.map(part => ({
+        fields: updateObjectPartsValidatedFormState.state.parts.map(part => ({
           id: part.id,
-          key: part.key,
-          label: part.label,
+          key: part.key.trim(),
+          label: part.label.trim(),
           type: part.type,
           required: part.required,
+          full_width: part.full_width,
+          mask: part.type === EListFieldType.TEXT ? (part.mask.trim() || null) : null,
           internal_list_id: part.type === EListFieldType.SELECT ? part.internal_list_id : null,
         })),
       },
@@ -47,15 +45,12 @@ export function useUpdateObjectPartsLogicData({ object, onSuccess }: { object: I
   });
 
   function updateObjectPartsReset() {
-    setUpdateObjectParts(objectFieldsToPartDrafts(object.fields));
-    setUpdateObjectPartsError(null);
+    updateObjectPartsValidatedFormState.setState({ parts: objectFieldsToPartDrafts(object.fields) });
+    updateObjectPartsValidatedFormState.setErrors({});
   }
 
   return {
-    updateObjectParts,
-    setUpdateObjectParts,
-    updateObjectPartsError,
-    setUpdateObjectPartsError,
+    updateObjectPartsValidatedFormState,
     updateObjectPartsMutation,
     updateObjectPartsReset,
   };
@@ -67,23 +62,18 @@ export function UpdateObjectPartsLogicComponent({
   onCancel,
 }: {
   logicData: ReturnType<typeof useUpdateObjectPartsLogicData>;
-  internalLists: IInternalList[];
+  internalLists: InternalList[];
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
 
   const {
-    updateObjectParts,
-    setUpdateObjectParts,
-    updateObjectPartsError,
-    setUpdateObjectPartsError,
+    updateObjectPartsValidatedFormState,
     updateObjectPartsMutation: { mutate: saveObjectParts, isPending: updateObjectPartsIsPending },
   } = logicData;
 
-  function submit() {
-    const partsError = validatePartDrafts(updateObjectParts, t);
-    setUpdateObjectPartsError(partsError);
-    if (partsError) return;
+  async function submit() {
+    if (!await updateObjectPartsValidatedFormState.validate()) return;
 
     saveObjectParts();
   }
@@ -91,16 +81,9 @@ export function UpdateObjectPartsLogicComponent({
   return (
     <div className="flex flex-col gap-6">
       <ObjectPartsEditor
-        parts={updateObjectParts}
-        onChange={setUpdateObjectParts}
+        validatedFormState={updateObjectPartsValidatedFormState}
         internalLists={internalLists}
       />
-
-      {updateObjectPartsError ? (
-        <p className="text-sm text-red-600">
-          {updateObjectPartsError}
-        </p>
-      ) : null}
 
       <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
         <FormButton

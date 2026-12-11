@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { pgTable, serial, integer, varchar } from 'drizzle-orm/pg-core';
 import { internalLists } from './internal-lists';
 

@@ -21,7 +21,6 @@ export function useRegisterLogicData({ onSuccess }: { onSuccess: () => void }) {
     name: yup.string().default('').required(t('auth.register.validation.nameRequired')).max(150),
     email: yup.string().default('').required(t('auth.register.validation.emailRequired')).email(t('auth.register.validation.emailInvalid')),
     password: yup.string().default('').required(t('auth.register.validation.passwordRequired')).min(8, t('auth.register.validation.passwordMin')),
-    // Consentimento explícito para o tratamento dos dados do cadastro (LGPD). O servidor também exige.
     privacy_accepted: yup.boolean().default(false).oneOf([true], t('auth.register.validation.privacyRequired')),
   }), [t]);
 
@@ -60,9 +59,10 @@ export function RegisterLogicComponent({ logicData }: { logicData: ReturnType<ty
   return (
     <Form
       onSubmit={submit}
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5"
     >
       <FormTextInput
+        size="md"
         label={t('auth.register.name.label')}
         placeholder={t('auth.register.name.placeholder')}
         {...registerField('name')}
@@ -70,6 +70,7 @@ export function RegisterLogicComponent({ logicData }: { logicData: ReturnType<ty
       />
 
       <FormTextInput
+        size="md"
         label={t('auth.register.email.label')}
         placeholder={t('auth.register.email.placeholder')}
         {...registerField('email')}
@@ -77,6 +78,7 @@ export function RegisterLogicComponent({ logicData }: { logicData: ReturnType<ty
       />
 
       <FormPassword
+        size="md"
         label={t('auth.register.password.label')}
         placeholder={t('auth.register.password.placeholder')}
         {...registerField('password')}
@@ -92,8 +94,11 @@ export function RegisterLogicComponent({ logicData }: { logicData: ReturnType<ty
       <FormButton
         type="submit"
         color="primary"
+        size="md"
+        rightIcon="lucide:arrow-right"
         loading={registerIsPending}
         fullWidth
+        className="mt-1"
       >
         {t('auth.register.submit')}
       </FormButton>

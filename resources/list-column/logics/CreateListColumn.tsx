@@ -14,7 +14,7 @@ import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { createListColumnService } from '../services/createListColumn';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
-import type { IObject } from '@/src/resources/object/models/Object';
+import type { ObjectModel } from '@/src/resources/object/models/Object';
 
 export function useCreateListColumnLogicData({ onSuccess }: { onSuccess: () => void }) {
   const { t, i18n } = useTranslation();
@@ -67,7 +67,7 @@ export function CreateListColumnLogicComponent({
 }: {
   logicData: ReturnType<typeof useCreateListColumnLogicData>;
   fields: IListField[];
-  objects: IObject[];
+  objects: ObjectModel[];
   onCancel: () => void;
 }) {
   const { t } = useTranslation();

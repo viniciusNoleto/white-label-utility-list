@@ -1,12 +1,14 @@
+import type { EUserRole } from '@/src/resources/user/enums/UserRole';
+import type { EUserStatus } from '@/src/resources/user/enums/UserStatus';
+
 export interface IAuthUser {
   id: number;
   name: string;
   email: string;
-  role: string;
-  status: string;
+  role: `${EUserRole}`;
+  status: `${EUserStatus}`;
 }
 
-/** Corpo de POST /api/auth/login e /api/auth/token/refresh — os tokens vão só nos cookies httpOnly. */
 export interface IAuthSession {
   user: IAuthUser;
 }

@@ -43,6 +43,27 @@
       "when": 1794355402835,
       "tag": "0005_auth_hardening_and_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796938807371,
+      "tag": "0006_drop_rejected_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796946609609,
+      "tag": "0007_add_object_field_full_width",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796948090148,
+      "tag": "0008_add_field_mask",
+      "breakpoints": true
     }
   ]
 }

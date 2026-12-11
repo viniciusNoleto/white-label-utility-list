@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import i18n from '@/libs/i18n';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../test-utils';
@@ -8,7 +11,7 @@ import { apiError, apiOk } from './logic-helpers';
 import { useCreateObjectLogicData, CreateObjectLogicComponent } from '@/src/resources/object/logics/CreateObject';
 import { useDeleteObjectLogicData, DeleteObjectLogicComponent } from '@/src/resources/object/logics/DeleteObject';
 import { useUpdateObjectPartsLogicData, UpdateObjectPartsLogicComponent } from '@/src/resources/object/logics/UpdateObjectParts';
-import { createEmptyObjectPart, objectFieldsToPartDrafts, validatePartDrafts } from '@/src/resources/object/logics/ObjectPartsEditor';
+import { createEmptyObjectPart, objectFieldsToPartDrafts, useObjectPartsValidatedFormState } from '@/src/resources/object/logics/ObjectPartsEditor';
 import { createObjectService } from '@/src/resources/object/services/createObject';
 import { syncObjectFieldsService } from '@/src/resources/object/services/syncObjectFields';
 import { deleteObjectService } from '@/src/resources/object/services/deleteObject';
@@ -25,20 +28,18 @@ const object = {
   key: 'pessoa',
   name: 'Pessoa',
   fields: [
-    { id: 2, key: 'email', label: 'E-mail', type: 'text', required: false, position: 1, internal_list_id: null },
-    { id: 1, key: 'nome', label: 'Nome', type: 'text', required: true, position: 0, internal_list_id: null },
-    { id: 3, key: 'cargo', label: 'Cargo', type: 'text', required: false, position: 2, internal_list_id: null },
+    { id: 2, key: 'email', label: 'E-mail', type: 'text', required: false, full_width: false, mask: null, position: 1, internal_list_id: null },
+    { id: 1, key: 'nome', label: 'Nome', type: 'text', required: true, full_width: false, mask: null, position: 0, internal_list_id: null },
+    { id: 3, key: 'cargo', label: 'Cargo', type: 'text', required: false, full_width: false, mask: null, position: 2, internal_list_id: null },
   ],
 } as any;
 
-const t = (key: string) => key;
 
 function CreateHarness({ onSuccess }: { onSuccess: () => void }) {
   const logicData = useCreateObjectLogicData({ onSuccess });
 
   useEffect(() => {
     logicData.createObjectReset();
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -53,6 +54,11 @@ function CreateHarness({ onSuccess }: { onSuccess: () => void }) {
 
 function UpdatePartsHarness({ onSuccess }: { onSuccess: () => void }) {
   const logicData = useUpdateObjectPartsLogicData({ object, onSuccess });
+
+  useEffect(() => {
+    logicData.updateObjectPartsReset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <UpdateObjectPartsLogicComponent
@@ -77,8 +83,8 @@ function DeleteHarness({ onSuccess, onCancel }: { onSuccess: () => void; onCance
 
 function partInputs() {
   return {
-    labels: screen.queryAllByPlaceholderText('Rótulo'),
-    keys: screen.queryAllByPlaceholderText('chave'),
+    labels: screen.queryAllByPlaceholderText('Escreva um rótulo'),
+    keys: screen.queryAllByPlaceholderText('Escreva uma chave').filter(input => !(input as HTMLInputElement).labels?.length),
   };
 }
 
@@ -88,21 +94,39 @@ describe('ObjectPartsEditor helpers', () => {
     const b = createEmptyObjectPart();
 
     expect(a.localId).not.toBe(b.localId);
-    expect(a).toMatchObject({ id: null, key: '', label: '', type: 'text', required: false, internal_list_id: null });
+    expect(a).toMatchObject({ id: null, key: '', label: '', type: 'text', required: false, full_width: false, internal_list_id: null });
   });
 
   it('objectFieldsToPartDrafts sorts by position', () => {
     expect(objectFieldsToPartDrafts(object.fields).map(part => part.key)).toEqual(['nome', 'email', 'cargo']);
   });
 
-  it('validatePartDrafts checks label, key, key format and list', () => {
+  it('useObjectPartsValidatedFormState validates each part with the same rules as the API', async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
+    const { result } = renderHook(() => useObjectPartsValidatedFormState(), { wrapper });
     const base = { ...createEmptyObjectPart(), label: 'Nome', key: 'nome' };
 
-    expect(validatePartDrafts([base], t)).toBeNull();
-    expect(validatePartDrafts([{ ...base, label: ' ' }], t)).toBe('admin.settings.objects.parts.validation.labelRequired');
-    expect(validatePartDrafts([{ ...base, key: '' }], t)).toBe('admin.settings.objects.parts.validation.keyRequired');
-    expect(validatePartDrafts([{ ...base, key: 'Nome X' }], t)).toBe('admin.settings.objects.parts.validation.keyFormat');
-    expect(validatePartDrafts([{ ...base, type: 'select' }], t)).toBe('admin.settings.objects.parts.validation.internalListRequired');
+    async function errorsFor(parts: typeof base[]) {
+      act(() => result.current.setState({ parts }));
+      let valid = false;
+      await act(async () => {
+        valid = await result.current.validate();
+      });
+
+      return valid ? null : result.current.errors.parts;
+    }
+
+    expect(await errorsFor([base])).toBeNull();
+    expect((await errorsFor([{ ...base, label: ' ' }]))[0].label).toBe('Rótulo é obrigatório');
+    expect((await errorsFor([{ ...base, label: 'x'.repeat(151) }]))[0].label).toBe('Use no máximo 150 caracteres');
+    expect((await errorsFor([{ ...base, key: '' }]))[0].key).toBe('Chave é obrigatória');
+    expect((await errorsFor([{ ...base, key: 'Nome X' }]))[0].key).toBe('Use apenas letras minúsculas, números e "_"');
+    expect((await errorsFor([{ ...base, key: 'x'.repeat(101) }]))[0].key).toBe('Use no máximo 100 caracteres');
+    expect((await errorsFor([{ ...base, type: 'select' }]))[0].internal_list_id).toBe('Selecione uma lista');
+
+    const duplicated = await errorsFor([base, { ...base, localId: 'b', label: 'Outro' }]);
+    expect(duplicated[0]).toBeUndefined();
+    expect(duplicated[1].key).toBe('Já existe uma parte com essa chave');
   });
 });
 
@@ -148,7 +172,7 @@ describe('object logics', () => {
     await user.type(partInputs().keys[1], 'setor');
     await user.click(screen.getAllByRole('combobox')[1]);
     await user.click((await screen.findAllByRole('option', { name: 'Seleção (lista)', hidden: true })).at(-1)!);
-    await user.click(screen.getByPlaceholderText('Selecione a lista de opções'));
+    await user.click(screen.getByPlaceholderText('Escolha uma lista'));
     await user.click(await screen.findByRole('option', { name: 'Setores', hidden: true }));
 
     await user.click(screen.getByRole('button', { name: 'Parte' }));
@@ -165,8 +189,8 @@ describe('object logics', () => {
         name: 'Pessoa',
         key: 'pessoa',
         fields: [
-          { key: 'nome', label: 'Nome', type: 'text', required: true, internal_list_id: null },
-          { key: 'setor', label: 'Setor', type: 'select', required: false, internal_list_id: 10 },
+          { key: 'nome', label: 'Nome', type: 'text', required: true, full_width: false, mask: null, internal_list_id: null },
+          { key: 'setor', label: 'Setor', type: 'select', required: false, full_width: false, mask: null, internal_list_id: 10 },
         ],
       },
     });
@@ -195,14 +219,11 @@ describe('object logics', () => {
     expect(labels.map(input => (input as HTMLInputElement).value)).toEqual(['Nome', 'E-mail', 'Cargo']);
     expect(keys[0]).toBeDisabled();
 
-    // Remove "E-mail" (segunda parte)
     await user.click(screen.getAllByRole('button', { name: 'Excluir' })[1]);
 
-    // Renomeia "Cargo"
     await user.clear(partInputs().labels[1]);
     await user.type(partInputs().labels[1], 'Função');
 
-    // Nova parte
     await user.click(screen.getByRole('button', { name: 'Parte' }));
     await user.type(partInputs().labels[2], 'Nascimento');
     await user.type(partInputs().keys[2], 'nascimento');
@@ -215,9 +236,9 @@ describe('object logics', () => {
       objectId: 20,
       body: {
         fields: [
-          { id: 1, key: 'nome', label: 'Nome', type: 'text', required: true, internal_list_id: null },
-          { id: 3, key: 'cargo', label: 'Função', type: 'text', required: false, internal_list_id: null },
-          { id: null, key: 'nascimento', label: 'Nascimento', type: 'text', required: false, internal_list_id: null },
+          { id: 1, key: 'nome', label: 'Nome', type: 'text', required: true, full_width: false, mask: null, internal_list_id: null },
+          { id: 3, key: 'cargo', label: 'Função', type: 'text', required: false, full_width: false, mask: null, internal_list_id: null },
+          { id: null, key: 'nascimento', label: 'Nascimento', type: 'text', required: false, full_width: false, mask: null, internal_list_id: null },
         ],
       },
     });
@@ -233,7 +254,6 @@ describe('object logics', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar objeto' }));
     expect(await screen.findByText('Rótulo é obrigatório')).toBeInTheDocument();
 
-    // Remove a parte vazia e desmarca "obrigatório" de "Nome"
     await user.click(screen.getAllByRole('button', { name: 'Excluir' })[3]);
     await user.click(screen.getAllByRole('button', { name: 'Campo obrigatório' })[0]);
     await user.click(screen.getByRole('button', { name: 'Salvar objeto' }));
@@ -242,6 +262,23 @@ describe('object logics', () => {
       body: { fields: expect.arrayContaining([expect.objectContaining({ id: 1, required: false })]) },
     })));
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Não foi possível salvar as partes do objeto.' })));
+  });
+
+  it('UpdateObjectParts shows key errors on the part input and does not save', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<UpdatePartsHarness onSuccess={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Parte' }));
+    await user.type(partInputs().labels[3], 'Outro nome');
+    await user.type(partInputs().keys[3], 'Nome');
+    expect(await screen.findByText('Use apenas letras minúsculas, números e "_"')).toBeInTheDocument();
+
+    await user.clear(partInputs().keys[3]);
+    await user.type(partInputs().keys[3], 'nome');
+    await user.click(screen.getByRole('button', { name: 'Salvar objeto' }));
+
+    expect(await screen.findByText('Já existe uma parte com essa chave')).toBeInTheDocument();
+    expect(syncObjectFieldsService).not.toHaveBeenCalled();
   });
 
   it('DeleteObject confirms, deletes, cancels and notifies errors', async () => {

@@ -14,5 +14,21 @@ export interface IInternalList {
   key: string;
   name: string;
   display_style: `${EInternalListDisplayStyle}`;
+  items?: IInternalListItem[];
+}
+
+export class InternalList {
+  id: number;
+  key: string;
+  name: string;
+  display_style: `${EInternalListDisplayStyle}`;
   items: IInternalListItem[];
+
+  constructor(data: IInternalList) {
+    this.id = data.id;
+    this.key = data.key;
+    this.name = data.name;
+    this.display_style = data.display_style;
+    this.items = data.items ?? [];
+  }
 }

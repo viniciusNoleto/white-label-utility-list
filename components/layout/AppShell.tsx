@@ -24,7 +24,9 @@ export function AppShell({ user, children }: { user: IAuthUser; children: React.
         />
 
         <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
-          {children}
+          <div className="flex flex-col flex-1 w-full max-w-[1600px] mx-auto">
+            {children}
+          </div>
         </div>
 
         <AttributionFooter />

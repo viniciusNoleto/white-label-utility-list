@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { formatCpf, formatFileSize, formatPhone } from '@/src/utils/format';
-import { chain, mapper } from '@/src/utils/chain';
 import { cn } from '@/src/utils/ui';
 import { cn as libCn } from '@/src/libs/utils';
 import { getter } from '@/src/utils/data';
@@ -40,17 +39,6 @@ describe('format', () => {
     expect(formatPhone('11987654321')).toBe('(11) 98765-4321');
     expect(formatPhone('1133334444')).toBe('(11) 3333-4444');
     expect(formatPhone('123')).toBe('123');
-  });
-});
-
-describe('chain / mapper', () => {
-  it('applies the transformations in sequence', async () => {
-    const result = await chain(
-      Promise.resolve({ success: true, message: 'ok', data: [1, 2] } as any),
-      mapper((res: any) => res.data.map((n: number) => n * 10)),
-    );
-
-    expect((result as any).data).toEqual([10, 20]);
   });
 });
 

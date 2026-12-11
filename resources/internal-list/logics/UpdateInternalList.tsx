@@ -13,9 +13,9 @@ import { useValidatedFormState } from '@/src/utils/state';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { updateInternalListService } from '../services/updateInternalList';
 import { EInternalListDisplayStyle } from '../enums/InternalListDisplayStyle';
-import type { IInternalList } from '../models/InternalList';
+import type { InternalList } from '../models/InternalList';
 
-export function useUpdateInternalListLogicData({ editingInternalListId, onSuccess }: { editingInternalListId: number; onSuccess: (list: IInternalList) => void }) {
+export function useUpdateInternalListLogicData({ editingInternalListId, onSuccess }: { editingInternalListId: number; onSuccess: (list: InternalList) => void }) {
   const { t, i18n } = useTranslation();
 
   const updateInternalListSchema = useMemo(() => yup.object({

@@ -16,7 +16,7 @@ async function tryLogin(page: Page, email: string) {
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
-async function openUsersTab(page: Page, tab: 'pending' | 'approved' | 'rejected') {
+async function openUsersTab(page: Page, tab: 'users' | 'pending') {
   await page.goto(`/admin/users?tab=${tab}`);
   await page.waitForLoadState('networkidle');
 }
@@ -50,34 +50,32 @@ test('cadastro valida os campos', async ({ page }) => {
   await expect(page.getByText('É preciso aceitar o aviso de privacidade')).toBeVisible();
 });
 
-test('admin aprova e rejeita cadastros navegando pelas abas', async ({ page }) => {
+test('admin aprova e rejeita (apaga) solicitações navegando pelas abas', async ({ page }) => {
   await loginAsAdmin(page);
   await openUsersTab(page, 'pending');
 
-  await expect(userRow(page, email)).toContainText('Pendente');
+  await expect(userRow(page, email)).toBeVisible();
 
   await userRow(page, email).getByRole('button', { name: 'Aprovar' }).click();
   await expect(userRow(page, email)).toHaveCount(0);
 
   await userRow(page, otherEmail).getByRole('button', { name: 'Rejeitar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Rejeitar' }).click();
   await expect(userRow(page, otherEmail)).toHaveCount(0);
 
-  await page.getByText('Aprovados', { exact: true }).click();
-  await expect(page).toHaveURL(/tab=approved/);
-  await expect(userRow(page, email)).toContainText('Aprovado');
-  await expect(userRow(page, email).getByRole('button', { name: 'Aprovar' })).toHaveCount(0);
-
-  await page.getByText('Rejeitados', { exact: true }).click();
-  await expect(userRow(page, otherEmail)).toContainText('Rejeitado');
-  await expect(userRow(page, otherEmail).getByRole('button', { name: 'Rejeitar' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Usuários' }).click({ force: true });
+  await expect(page).toHaveURL(/tab=users/);
+  await expect(userRow(page, email)).toContainText('Usuário');
+  await expect(userRow(page, email).getByRole('button', { name: 'Excluir' })).toBeVisible();
+  await expect(userRow(page, otherEmail)).toHaveCount(0);
 
   await page.goto('/admin/users?tab=invalida');
-  await expect(page).toHaveURL(/tab=pending/);
+  await expect(page).toHaveURL(/tab=users/);
 });
 
-test('usuário rejeitado não entra; usuário aprovado entra sem acesso às telas de admin', async ({ page }) => {
+test('solicitação rejeitada foi apagada; usuário aprovado entra sem acesso às telas de admin', async ({ page }) => {
   await tryLogin(page, otherEmail);
-  await expect(page.getByText('Seu cadastro foi recusado por um administrador.', { exact: false })).toBeVisible();
+  await expect(page.getByText('E-mail ou senha inválidos', { exact: false })).toBeVisible();
   await expect(page).toHaveURL(/\/auth\/login$/);
 
   await tryLogin(page, email);
@@ -87,7 +85,7 @@ test('usuário rejeitado não entra; usuário aprovado entra sem acesso às tela
   await page.getByRole('button', { name: 'Menu' }).click();
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByRole('link', { name: 'Lista' })).toBeVisible();
-  await expect(sidebar.getByRole('link', { name: 'Aprovações' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Usuários' })).toHaveCount(0);
   await expect(sidebar.getByRole('link', { name: 'Configurações' })).toHaveCount(0);
   await sidebar.getByRole('button', { name: 'Fechar' }).click();
 
@@ -97,8 +95,6 @@ test('usuário rejeitado não entra; usuário aprovado entra sem acesso às tela
   await page.goto('/admin/users');
   await expect(page).toHaveURL(/\/list$/);
 
-  // Com a sessão em cookie, a API reconhece o usuário (autenticado) e nega por falta de
-  // permissão: 403. Antes dava 401 só porque o fetch não levava o header Bearer.
   const status = await page.evaluate(async () => (await fetch('/api/admin/users')).status);
   expect(status).toBe(403);
 });

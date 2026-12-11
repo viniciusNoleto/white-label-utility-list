@@ -1,8 +1,32 @@
+import 'server-only';
+
 import type { Metadata } from 'next';
 import { ColorSchemeScript } from '@mantine/core';
+import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Serif } from 'next/font/google';
 import { Providers } from './providers';
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/src/shared/constants/brand';
 import './globals.css';
+
+const fontSans = IBM_Plex_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const fontSerif = IBM_Plex_Serif({
+  subsets: ['latin'],
+  weight: ['500', '600'],
+  variable: '--font-serif',
+  display: 'swap',
+});
+
+const fontMono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: BRAND_NAME,
@@ -15,10 +39,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // `lang` inicial; o idioma escolhido pelo usuário é aplicado no client (libs/i18n.ts).
     <html
       lang="pt-BR"
-      className="h-full"
+      className={`h-full ${fontSans.variable} ${fontSerif.variable} ${fontMono.variable}`}
       suppressHydrationWarning
     >
       <head>

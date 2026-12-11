@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
+import { UtilsCard } from '@/src/components/utils/Card';
 import { UtilsTable, UtilsTableDragHandle } from '@/src/components/utils/Table';
 import { FormButton } from '@/src/components/form/Button';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
@@ -34,16 +35,19 @@ export function ColumnsSection() {
   } = useQuery({
     queryKey: GET_LIST_COLUMNS_KEY,
     queryFn: ({ signal }) => getListColumnsService({ signal }),
+    refetchOnMount: false,
   });
 
   const { data: fieldsData } = useQuery({
     queryKey: GET_LIST_FIELDS_KEY,
     queryFn: ({ signal }) => getListFieldsService({ signal }),
+    refetchOnMount: false,
   });
 
   const { data: objectsData } = useQuery({
     queryKey: GET_OBJECTS_KEY,
     queryFn: ({ signal }) => getObjectsService({ signal }),
+    refetchOnMount: false,
   });
 
   const columns = useMemo(() => [...(columnsData?.data ?? [])].sort((a, b) => a.position - b.position), [columnsData]);
@@ -157,47 +161,49 @@ export function ColumnsSection() {
         </FormButton>
       </div>
 
-      <UtilsTable
-        rows={columns}
-        rowKey={({ item }) => item.id}
-        loading={columnsIsFetching}
-        emptyText={t('admin.settings.columns.table.empty')}
-        onReorder={({ index, newIndex }) => reorderColumns(index, newIndex)}
-        columns={{
-          order: '',
-          label: t('admin.settings.columns.table.columns.label'),
-          field_key: t('admin.settings.columns.table.columns.field'),
-          actions: t('common.table.actionsColumn'),
-        }}
-        renderCells={{
-          field_key: ({ item }) => (
-            <span className="font-mono text-[13px] text-gray-500 dark:text-gray-400">
-              {item.sub_path ? `${item.field_key}.${item.sub_path}` : item.field_key}
-            </span>
-          ),
-          order: () => (
-            <UtilsTableDragHandle />
-          ),
-          actions: ({ item }) => (
-            <div className="flex items-center justify-center gap-1">
-              <FormButton
-                icon="lucide:pencil"
-                tooltip={t('common.actions.edit')}
-                variant="outline"
-                onClick={() => openUpdate(item)}
-              />
+      <UtilsCard>
+        <UtilsTable
+          rows={columns}
+          rowKey={({ item }) => item.id}
+          loading={columnsIsFetching}
+          emptyText={t('admin.settings.columns.table.empty')}
+          onReorder={({ index, newIndex }) => reorderColumns(index, newIndex)}
+          columns={{
+            order: '',
+            label: t('admin.settings.columns.table.columns.label'),
+            field_key: t('admin.settings.columns.table.columns.field'),
+            actions: t('common.table.actionsColumn'),
+          }}
+          renderCells={{
+            field_key: ({ item }) => (
+              <span className="font-mono text-[13px] text-gray-500 dark:text-gray-400">
+                {item.sub_path ? `${item.field_key}.${item.sub_path}` : item.field_key}
+              </span>
+            ),
+            order: () => (
+              <UtilsTableDragHandle />
+            ),
+            actions: ({ item }) => (
+              <div className="flex items-center justify-center gap-1">
+                <FormButton
+                  icon="lucide:pencil"
+                  tooltip={t('common.actions.edit')}
+                  variant="outline"
+                  onClick={() => openUpdate(item)}
+                />
 
-              <FormButton
-                icon="lucide:trash-2"
-                tooltip={t('common.actions.delete')}
-                variant="outline"
-                color="red"
-                onClick={() => openDelete(item)}
-              />
-            </div>
-          ),
-        }}
-      />
+                <FormButton
+                  icon="lucide:trash-2"
+                  tooltip={t('common.actions.delete')}
+                  variant="outline"
+                  color="red"
+                  onClick={() => openDelete(item)}
+                />
+              </div>
+            ),
+          }}
+        />
+      </UtilsCard>
 
       <Modal
         opened={createOpen}

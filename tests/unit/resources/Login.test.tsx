@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
 import { useLoginLogicData, LoginLogicComponent } from '@/src/resources/auth/logics/Login';
 import { loginUserService } from '@/src/resources/auth/services/loginUser';
-import { useAuthStore } from '@/src/resources/auth/stores/useAuthStore';
 
 vi.mock('@/src/resources/auth/services/loginUser', () => ({
   loginUserService: vi.fn(),
@@ -20,7 +19,6 @@ function LoginHarness({ onSuccess }: { onSuccess: (user: typeof authUser) => voi
 describe('Login logic', () => {
   beforeEach(() => {
     vi.mocked(loginUserService).mockReset();
-    useAuthStore.setState({ user: null, sessionExpired: false });
   });
 
   it('shows validation errors and does not call the service when fields are empty', async () => {
@@ -28,7 +26,7 @@ describe('Login logic', () => {
 
     renderWithProviders(<LoginHarness onSuccess={onSuccess} />);
 
-    // O Form desativa a validação nativa (noValidate), então o clique real aciona a validação Yup.
+    // O Form usa noValidate, então o clique real chega à validação Yup.
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByText('E-mail é obrigatório')).toBeInTheDocument();
@@ -36,7 +34,7 @@ describe('Login logic', () => {
     expect(loginUserService).not.toHaveBeenCalled();
   });
 
-  it('submits credentials, stores the session and calls onSuccess', async () => {
+  it('submits credentials and calls onSuccess (the session lives only in httpOnly cookies set by the server)', async () => {
     vi.mocked(loginUserService).mockResolvedValue({
       success: true,
       message: { 'pt-br': '', 'es-mx': '', 'en-us': '' },
@@ -55,6 +53,5 @@ describe('Login logic', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(authUser));
 
     expect(loginUserService).toHaveBeenCalledWith({ body: { email: 'ana@example.com', password: 'secret123' } });
-    expect(useAuthStore.getState().user).toEqual(authUser);
   });
 });

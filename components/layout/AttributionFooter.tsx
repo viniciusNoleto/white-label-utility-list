@@ -8,7 +8,7 @@ export function AttributionFooter() {
   const { t } = useTranslation();
 
   return (
-    <footer className="flex items-center justify-center py-4 px-6 text-xs text-gray-400 dark:text-gray-600 border-t border-gray-200 dark:border-gray-800 bg-stone-50/80 dark:bg-neutral-950/80 backdrop-blur-sm">
+    <footer className="flex items-center justify-center shrink-0 h-16 px-6 text-xs text-gray-500 border-t border-gray-200 bg-white/70 dark:text-gray-500 dark:border-neutral-800 dark:bg-neutral-950/70">
       <span>
         {t('footer.createdBy')}
         {' '}
@@ -16,7 +16,7 @@ export function AttributionFooter() {
           href={AUTHOR_LINKEDIN_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline hover:text-gray-600 dark:hover:text-gray-300"
+          className="underline underline-offset-2 hover:text-gray-800 dark:hover:text-gray-300"
         >
           Vinícius Nolêto de Araújo
         </a>

@@ -1,10 +1,8 @@
+import 'server-only';
+
 import type { MetadataRoute } from 'next';
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/src/shared/constants/brand';
 
-/**
- * Manifest gerado a partir da marca configurada. O antigo `public/site.webmanifest`
- * tinha `name`/`short_name` vazios e não acompanhava o rebrand.
- */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: BRAND_NAME,

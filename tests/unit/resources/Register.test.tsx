@@ -24,15 +24,12 @@ describe('Register logic', () => {
 
     const { container } = renderWithProviders(<RegisterHarness onSuccess={onSuccess} />);
 
-    // The native `required` attribute blocks a real click submission with empty fields,
-    // so the submit event is dispatched directly to exercise our Yup-based validation.
+    // O `required` nativo bloqueia o clique com campos vazios; o submit direto exercita a validação Yup.
     fireEvent.submit(container.querySelector('form')!);
 
     expect(await screen.findByText('Nome é obrigatório')).toBeInTheDocument();
     expect(screen.getByText('E-mail é obrigatório')).toBeInTheDocument();
-    // Yup runs both `.required()` and `.min(8)` for an empty string and keeps the last
-    // failing test's message, so the min-length message wins over the required one here.
-    expect(screen.getByText('Senha deve ter no mínimo 8 caracteres')).toBeInTheDocument();
+    expect(screen.getByText('Senha é obrigatória')).toBeInTheDocument();
     expect(registerUserService).not.toHaveBeenCalled();
   });
 
@@ -42,8 +39,8 @@ describe('Register logic', () => {
 
     renderWithProviders(<RegisterHarness onSuccess={onSuccess} />);
 
-    await user.type(screen.getByPlaceholderText('Seu nome completo'), 'Ana Souza');
-    await user.type(screen.getByPlaceholderText('seu@email.com'), 'ana@example.com');
+    await user.type(screen.getByPlaceholderText('Escreva seu nome'), 'Ana Souza');
+    await user.type(screen.getByPlaceholderText('Escreva seu e-mail'), 'ana@example.com');
     await user.type(screen.getByLabelText('Senha', { exact: false }), '123');
 
     expect(await screen.findByText('Senha deve ter no mínimo 8 caracteres')).toBeInTheDocument();
@@ -66,8 +63,8 @@ describe('Register logic', () => {
 
     renderWithProviders(<RegisterHarness onSuccess={onSuccess} />);
 
-    await user.type(screen.getByPlaceholderText('Seu nome completo'), 'Ana Souza');
-    await user.type(screen.getByPlaceholderText('seu@email.com'), 'ana@example.com');
+    await user.type(screen.getByPlaceholderText('Escreva seu nome'), 'Ana Souza');
+    await user.type(screen.getByPlaceholderText('Escreva seu e-mail'), 'ana@example.com');
     await user.type(screen.getByLabelText('Senha', { exact: false }), 'secret123');
     await user.click(screen.getByRole('switch', { name: /aviso de privacidade/ }));
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
@@ -84,8 +81,8 @@ describe('Register logic', () => {
 
     renderWithProviders(<RegisterHarness onSuccess={vi.fn()} />);
 
-    await user.type(screen.getByPlaceholderText('Seu nome completo'), 'Ana Souza');
-    await user.type(screen.getByPlaceholderText('seu@email.com'), 'ana@example.com');
+    await user.type(screen.getByPlaceholderText('Escreva seu nome'), 'Ana Souza');
+    await user.type(screen.getByPlaceholderText('Escreva seu e-mail'), 'ana@example.com');
     await user.type(screen.getByLabelText('Senha', { exact: false }), 'secret123');
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 

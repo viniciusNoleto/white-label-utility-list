@@ -1,12 +1,11 @@
 import 'server-only';
 
-import { db } from '@/libs/db';
-import { listFields, objectFields, internalListItems } from '@/db/schema';
 import { msg } from '@/libs/api';
 import type { ApiMessage } from '@/shared/types/api';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
+import { isMaskedValueValid } from '@/shared/utils/mask';
+import { getListRecordValidationDataRepository } from '@/src/resources/list-record/repositories/getListRecordValidationData';
 
-/** Teto do JSON de um registro — impede que um usuário aprovado grave megabytes num `jsonb`. */
 export const MAX_RECORD_VALUES_BYTES = 64 * 1024;
 
 const MAX_LENGTH_BY_TYPE: Partial<Record<`${EListFieldType}`, number>> = {
@@ -21,6 +20,7 @@ type FieldDefinition = {
   label: string;
   type: `${EListFieldType}`;
   required: boolean;
+  mask: string | null;
   internal_list_id: number | null;
 };
 
@@ -56,16 +56,11 @@ function isValidDate(value: string) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-/**
- * Valida e normaliza um valor escalar. Devolve `{ value }` (valor normalizado) ou
- * `{ error }`. `previous` é o valor já salvo no registro: um select cujo item foi
- * removido da lista continua aceito se não mudou — senão editar qualquer outro
- * campo do registro passaria a falhar.
- */
+// Um select cujo item foi removido da lista, ou um texto gravado antes da máscara, continua aceito
+// se não mudou (`previous`); senão editar qualquer outro campo do registro passaria a falhar.
 function normalizeScalar(field: FieldDefinition, raw: unknown, itemsByList: Map<number, Set<string>>, previous: unknown): { value: unknown } | { error: ApiMessage } {
-  // Vazio segue a mesma representação que o formulário do front usa (dynamicSchema.ts):
-  // número vazio é `null` (yup.number().nullable()); os demais são `''` (yup.string()).
-  // Gravar `null` numa data quebrava a edição: o yup.string() do front reprova `null`.
+  // Mesma representação de vazio do formulário do front (dynamicSchema.ts): `null` em data/texto
+  // seria reprovado pelo yup.string() ao editar o registro.
   if (!isFilled(raw)) {
     return field.type === EListFieldType.NUMBER ? { value: null } : { value: '' };
   }
@@ -89,26 +84,14 @@ function normalizeScalar(field: FieldDefinition, raw: unknown, itemsByList: Map<
       const text = String(raw);
       const maxLength = MAX_LENGTH_BY_TYPE[field.type];
 
-      return maxLength && text.length > maxLength ? { error: invalidError(field.label) } : { value: text };
+      if (maxLength && text.length > maxLength) return { error: invalidError(field.label) };
+      if (field.type === EListFieldType.TEXT && field.mask && text !== previous && !isMaskedValueValid(text, field.mask)) return { error: invalidError(field.label) };
+
+      return { value: text };
     }
   }
 }
 
-/**
- * Valida os valores de um registro contra os campos configurados e devolve os
- * valores normalizados que devem ser gravados.
- *
- * Antes só checava obrigatoriedade: qualquer usuário aprovado conseguia gravar
- * texto em campo numérico, datas inválidas, opções inexistentes, arrays ou
- * chaves arbitrárias no `jsonb`. Agora:
- * - só chaves de campos configurados são aceitas (o resto é descartado);
- * - cada valor é checado pelo tipo do campo (número, data `YYYY-MM-DD`, opção
- *   existente na lista, tamanho de texto);
- * - subcampos obrigatórios de um objeto só são exigidos quando o objeto é
- *   obrigatório ou foi parcialmente preenchido (espelha `buildListRecordSchema` do front);
- * - em uma edição, chaves de campos que já foram excluídos são preservadas a
- *   partir do registro existente (a exclusão de um campo promete não apagar dados).
- */
 export async function validateListRecordValues(input: unknown, existing: Record<string, unknown> | null = null): Promise<ValidationResult> {
   if (!isPlainObject(input)) return { ok: false, message: msg('Dados inválidos.', 'Datos inválidos.', 'Invalid data.') };
 
@@ -116,11 +99,7 @@ export async function validateListRecordValues(input: unknown, existing: Record<
     return { ok: false, message: msg('O registro é grande demais.', 'El registro es demasiado grande.', 'The record is too large.') };
   }
 
-  const [fields, objectFieldRows, itemRows] = await Promise.all([
-    db.select().from(listFields),
-    db.select().from(objectFields),
-    db.select({ list_id: internalListItems.list_id, label: internalListItems.label }).from(internalListItems),
-  ]);
+  const { fields, subFields: objectFieldRows, items: itemRows } = await getListRecordValidationDataRepository();
 
   const itemsByList = new Map<number, Set<string>>();
   for (const item of itemRows) {
@@ -131,7 +110,7 @@ export async function validateListRecordValues(input: unknown, existing: Record<
   const knownKeys = new Set(fields.map(field => field.key));
   const values: Record<string, unknown> = {};
 
-  // Preserva dados de campos excluídos (só existem no registro antigo).
+  // Excluir um campo promete não apagar dados: na edição, chaves de campos excluídos são mantidas.
   if (existing) {
     for (const [key, value] of Object.entries(existing)) {
       if (!knownKeys.has(key)) values[key] = value;
@@ -148,6 +127,7 @@ export async function validateListRecordValues(input: unknown, existing: Record<
 
       if (raw !== undefined && raw !== null && !isPlainObject(raw)) return { ok: false, message: invalidError(field.label) };
 
+      // Espelha `buildListRecordSchema` do front: subcampos só são exigidos se o objeto é obrigatório ou foi tocado.
       const isPartiallyFilled = subFields.some(sub => isFilled(rawObject[sub.key]));
 
       if (!field.required && !isPartiallyFilled) {

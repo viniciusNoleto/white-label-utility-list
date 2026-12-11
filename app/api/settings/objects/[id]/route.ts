@@ -1,10 +1,16 @@
-import { eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { objects, listFields } from '@/db/schema';
-import { requireApiAdmin } from '@/libs/auth/dal';
+import 'server-only';
+
+import { requireApiAdmin } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
+import { deleteObjectRepository } from '@/src/resources/object/repositories/deleteObject';
+
+const OBJECT_IN_USE = msg('Este objeto está em uso por um campo e não pode ser excluído.', 'Este objeto está en uso por un campo y no puede eliminarse.', 'This object is in use by a field and cannot be deleted.');
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'DELETE /api/settings/objects/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -12,18 +18,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const objectId = parseRouteId((await params).id);
     if (!objectId) return jsonError(MESSAGES.notFound, 404);
 
-    const [usedByField] = await db.select({ id: listFields.id }).from(listFields).where(eq(listFields.object_id, objectId)).limit(1);
-    if (usedByField) {
-      return jsonError(
-        msg('Este objeto está em uso por um campo e não pode ser excluído.', 'Este objeto está en uso por un campo y no puede eliminarse.', 'This object is in use by a field and cannot be deleted.'),
-        409,
-      );
-    }
+    const result = await deleteObjectRepository(objectId);
 
-    // As partes (object_fields) saem junto por ON DELETE CASCADE.
-    const [deleted] = await db.delete(objects).where(eq(objects.id, objectId)).returning({ id: objects.id });
-
-    if (!deleted) return jsonError(MESSAGES.notFound, 404);
+    if (!result.ok) return result.reason === 'in_use' ? jsonError(OBJECT_IN_USE, 409) : jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(null, msg('Objeto excluído com sucesso.', 'Objeto eliminado con éxito.', 'Object deleted successfully.'));
   } catch (error) {

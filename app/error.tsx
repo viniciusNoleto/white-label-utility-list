@@ -3,12 +3,9 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormButton } from '@/src/components/form/Button';
+import { UtilsIf } from '@/src/components/utils/If';
+import { StatusShell, StatusShellLink } from '@/src/components/layout/StatusShell';
 
-/**
- * Fronteira de erro das rotas (convenção do App Router). Antes não existia: um erro
- * de renderização mostrava a tela padrão do Next. O `digest` liga o que o usuário vê
- * à linha correspondente no log do servidor (`make logs`).
- */
 export default function RouteError({ error, unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
   const { t } = useTranslation();
 
@@ -17,21 +14,41 @@ export default function RouteError({ error, unstable_retry }: { error: Error & {
   }, [error]);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center text-gray-500">
-      <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-        {t('errorBoundary.title')}
-      </p>
+    <StatusShell
+      code="500"
+      eyebrow={t('errorBoundary.eyebrow')}
+      title={t('errorBoundary.title')}
+      subtitle={t('errorBoundary.description')}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <FormButton
+          color="primary"
+          size="md"
+          leftIcon="lucide:rotate-cw"
+          className="sm:flex-1"
+          onClick={() => unstable_retry()}
+        >
+          {t('errorBoundary.retry')}
+        </FormButton>
 
-      <p className="text-sm">
-        {t('errorBoundary.description')}
-      </p>
+        <StatusShellLink href="/">
+          {t('errorBoundary.home')}
+        </StatusShellLink>
+      </div>
 
-      <FormButton
-        color="primary"
-        onClick={() => unstable_retry()}
-      >
-        {t('errorBoundary.retry')}
-      </FormButton>
-    </main>
+      <UtilsIf condition={error.digest}>
+        {() => (
+          <p className="flex items-center justify-between gap-4 pt-6 font-mono text-[11px] text-gray-400 border-t border-dashed border-gray-200 dark:text-gray-500 dark:border-neutral-800">
+            <span className="uppercase tracking-[0.16em]">
+              {t('errorBoundary.reference')}
+            </span>
+
+            <span className="truncate select-all text-gray-600 dark:text-gray-300">
+              {error.digest}
+            </span>
+          </p>
+        )}
+      </UtilsIf>
+    </StatusShell>
   );
 }

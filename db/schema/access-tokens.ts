@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { pgTable, serial, integer, varchar, timestamp, boolean, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 

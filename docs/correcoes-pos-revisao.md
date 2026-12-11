@@ -29,7 +29,7 @@ O painel (tech lead, team lead e PO) deu **6 / 4 / 6**. Os problemas não estava
 | M | Tabelas de token crescendo sem limite e sem índices | Tech lead, team lead | ✅ Corrigido |
 | N | Admin conseguia rejeitar a si mesmo; rejeitado via mensagem errada | PO, tech lead | ✅ Corrigido |
 | O | Nada de LGPD (sem consentimento, sem exclusão de conta) | PO | ✅ Mínimo implementado |
-| P | `.claude/rules` descrevia outro projeto (`src/`, `cursusClient`, MSW) | Team lead | ✅ Corrigido |
+| P | `.agents/rules` descrevia outro projeto (`src/`, `cursusClient`, MSW) | Team lead | ✅ Corrigido |
 | Q | Código morto e dependências (`jose`, `js-cookie`, `ErrorBoundary`, `types.d.ts`) | Tech lead, team lead | ✅ Removido |
 | R | Rebrand incompleto (fallback de marca, manifest vazio, `lang` fixo, nome do export) | PO | ✅ Corrigido |
 | S | Login sem rate limit e com diferença de tempo que entregava quais e-mails existem | Tech lead | ✅ Corrigido |
@@ -350,7 +350,7 @@ Os comandos são os mesmos que rodei localmente. O arquivo não pôde ser execut
 
 ### 6.5 Regras do projeto e AGENTS.md (problema P)
 
-- `.claude/rules`:
+- `.agents/rules`:
   - caminhos `src/resources/...` viraram `resources/...`. Os imports `@/src/...` continuam válidos, porque o alias aponta para a raiz;
   - `cursusClient` virou `appClient`;
   - o import `form/Date` virou `form/DatePicker`;
@@ -493,6 +493,6 @@ docker stop wlul-test-pg
 - `app/api/auth/token/route.ts`, `app/api/settings/objects/[id]/fields/[fieldId]/route.ts`
 - `resources/auth/services/getAuthToken.ts`, `resources/object/services/{create,update,delete}ObjectField.ts`
 - `components/utils/ErrorBoundary.tsx` (e o teste), `utils/cookies.ts`, `types.d.ts`
-- `public/site.webmanifest`, `.eslintignore`, `.claude/rules/resources-mocks.md`
+- `public/site.webmanifest`, `.eslintignore`, `.agents/rules/resources-mocks.md`
 
 **Alterados:** o restante, com 117 arquivos rastreados no diff. Use `git diff --stat` para a lista completa.

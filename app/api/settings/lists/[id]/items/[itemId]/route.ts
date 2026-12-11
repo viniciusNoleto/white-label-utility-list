@@ -1,25 +1,38 @@
-import { and, eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { internalListItems } from '@/db/schema';
-import { requireApiAdmin } from '@/libs/auth/dal';
-import { jsonOk, jsonError, msg, MESSAGES, parseRouteId, ApiRouteError } from '@/libs/api';
+import 'server-only';
+
+import { requireApiAdmin } from '@/libs/auth/session';
+import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
+import { DUPLICATED_ITEM_LABEL, NOTHING_TO_UPDATE } from '@/libs/settings';
 import { EInternalListItemColor } from '@/src/resources/internal-list/enums/InternalListItemColor';
-import { ensureItemLabelAvailable, NOTHING_TO_UPDATE, renameItemInRecords } from '@/libs/settings';
+import { updateInternalListItemRepository } from '@/src/resources/internal-list/repositories/updateInternalListItem';
+import { deleteInternalListItemRepository } from '@/src/resources/internal-list/repositories/deleteInternalListItem';
 
 const ITEM_COLORS: readonly string[] = Object.values(EInternalListItemColor);
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string; itemId: string }> }) {
+type ItemParams = { params: Promise<{ id: string; itemId: string }> };
+
+async function parseItemParams(params: ItemParams['params']) {
+  const { id, itemId } = await params;
+  const listId = parseRouteId(id);
+  const parsedItemId = parseRouteId(itemId);
+
+  return listId && parsedItemId ? { listId, itemId: parsedItemId } : null;
+}
+
+export async function PUT(request: Request, { params }: ItemParams) {
+  const retryAfter = await isRateLimited(request, { scope: 'PUT /api/settings/lists/[id]/items/[itemId]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
   try {
-    const { id, itemId } = await params;
-    const listId = parseRouteId(id);
-    const parsedItemId = parseRouteId(itemId);
-    if (!listId || !parsedItemId) return jsonError(MESSAGES.notFound, 404);
+    const ids = await parseItemParams(params);
+    if (!ids) return jsonError(MESSAGES.notFound, 404);
 
     const body = await request.json().catch(() => null);
-    const patch: Partial<typeof internalListItems.$inferInsert> = {};
+    const patch: { label?: string; position?: number; color?: string | null } = {};
 
     if (body?.label !== undefined) {
       const label = String(body.label).trim();
@@ -39,49 +52,29 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     if (Object.keys(patch).length === 0) return jsonError(NOTHING_TO_UPDATE, 422);
 
-    const updated = await db.transaction(async (tx) => {
-      const itemScope = and(eq(internalListItems.id, parsedItemId), eq(internalListItems.list_id, listId));
-      const [current] = await tx.select().from(internalListItems).where(itemScope).limit(1);
-      if (!current) throw new ApiRouteError(MESSAGES.notFound, 404);
+    const result = await updateInternalListItemRepository({ ...ids, patch });
 
-      if (patch.label !== undefined && patch.label !== current.label) {
-        const duplicated = await ensureItemLabelAvailable(tx, listId, patch.label, parsedItemId);
-        if (duplicated) throw new ApiRouteError(duplicated, 409);
+    if (!result.ok) return result.reason === 'duplicated_label' ? jsonError(DUPLICATED_ITEM_LABEL, 409) : jsonError(MESSAGES.notFound, 404);
 
-        await renameItemInRecords(tx, listId, current.label, patch.label);
-      }
-
-      const [row] = await tx.update(internalListItems).set(patch).where(itemScope).returning();
-      return row;
-    });
-
-    return jsonOk(updated, msg('Item atualizado com sucesso.', 'Elemento actualizado con éxito.', 'Item updated successfully.'));
+    return jsonOk(result.item, msg('Item atualizado com sucesso.', 'Elemento actualizado con éxito.', 'Item updated successfully.'));
   } catch (error) {
-    if (error instanceof ApiRouteError) return jsonError(error.apiMessage, error.status);
-
     console.error('[settings/lists/items:put]', error);
     return jsonError(MESSAGES.serverError, 500);
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string; itemId: string }> }) {
+export async function DELETE(request: Request, { params }: ItemParams) {
+  const retryAfter = await isRateLimited(request, { scope: 'DELETE /api/settings/lists/[id]/items/[itemId]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
   try {
-    const { id, itemId } = await params;
-    const listId = parseRouteId(id);
-    const parsedItemId = parseRouteId(itemId);
-    if (!listId || !parsedItemId) return jsonError(MESSAGES.notFound, 404);
+    const ids = await parseItemParams(params);
+    if (!ids) return jsonError(MESSAGES.notFound, 404);
 
-    // Registros que usavam o item mantêm o rótulo antigo (dado histórico); a validação
-    // de registros aceita esse valor enquanto ele não for alterado.
-    const [deleted] = await db
-      .delete(internalListItems)
-      .where(and(eq(internalListItems.id, parsedItemId), eq(internalListItems.list_id, listId)))
-      .returning({ id: internalListItems.id });
-
-    if (!deleted) return jsonError(MESSAGES.notFound, 404);
+    if (!await deleteInternalListItemRepository(ids)) return jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(null, msg('Item removido com sucesso.', 'Elemento eliminado con éxito.', 'Item removed successfully.'));
   } catch (error) {

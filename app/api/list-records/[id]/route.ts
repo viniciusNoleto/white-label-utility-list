@@ -1,18 +1,19 @@
-import { eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { listRecords } from '@/db/schema';
-import { requireApiUser } from '@/libs/auth/dal';
+import 'server-only';
+
+import { requireApiUser } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
 import { validateListRecordValues } from '@/libs/list-records-validation';
+import { getListRecordValuesRepository } from '@/src/resources/list-record/repositories/getListRecordValues';
+import { updateListRecordRepository } from '@/src/resources/list-record/repositories/updateListRecord';
+import { deleteListRecordRepository } from '@/src/resources/list-record/repositories/deleteListRecord';
 
-/*
- * Autorização: qualquer usuário aprovado edita/exclui qualquer registro. É uma
- * decisão de produto (lista compartilhada da equipe), não uma omissão — o
- * `created_by` fica gravado para auditoria. Se o produto passar a exigir dono,
- * a checagem entra aqui (comparar `created_by` com `user.id`, liberando admin).
- */
-
+// Decisão de produto: qualquer usuário aprovado edita/exclui qualquer registro (lista compartilhada da
+// equipe); `created_by` fica para auditoria.
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'PUT /api/list-records/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiUser(request);
   if (response) return response;
 
@@ -22,18 +23,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const body = await request.json().catch(() => null);
 
-    const [existing] = await db.select({ values: listRecords.values }).from(listRecords).where(eq(listRecords.id, recordId)).limit(1);
-    if (!existing) return jsonError(MESSAGES.notFound, 404);
+    const existingValues = await getListRecordValuesRepository(recordId);
+    if (!existingValues) return jsonError(MESSAGES.notFound, 404);
 
-    const validation = await validateListRecordValues(body?.values, existing.values);
+    const validation = await validateListRecordValues(body?.values, existingValues);
     if (!validation.ok) return jsonError(validation.message, 422);
 
-    const [updated] = await db
-      .update(listRecords)
-      .set({ values: validation.values, updated_at: new Date() })
-      .where(eq(listRecords.id, recordId))
-      .returning();
-
+    const updated = await updateListRecordRepository(recordId, validation.values);
     if (!updated) return jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(updated, msg('Registro atualizado com sucesso.', 'Registro actualizado con éxito.', 'Record updated successfully.'));
@@ -44,6 +40,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'DELETE /api/list-records/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiUser(request);
   if (response) return response;
 
@@ -51,9 +50,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const recordId = parseRouteId((await params).id);
     if (!recordId) return jsonError(MESSAGES.notFound, 404);
 
-    const [deleted] = await db.delete(listRecords).where(eq(listRecords.id, recordId)).returning({ id: listRecords.id });
-
-    if (!deleted) return jsonError(MESSAGES.notFound, 404);
+    if (!await deleteListRecordRepository(recordId)) return jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(null, msg('Registro excluído com sucesso.', 'Registro eliminado con éxito.', 'Record deleted successfully.'));
   } catch (error) {

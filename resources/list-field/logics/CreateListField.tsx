@@ -10,12 +10,14 @@ import { FormButton } from '@/src/components/form/Button';
 import { FormTextInput } from '@/src/components/form/TextInput';
 import { FormSelect } from '@/src/components/form/Select';
 import { FormSwitch } from '@/src/components/form/Switch';
+import { UtilsIf } from '@/src/components/utils/If';
+import { isValidMask } from '@/src/shared/utils/mask';
 import { useValidatedFormState } from '@/src/utils/state';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { createListFieldService } from '../services/createListField';
 import { EListFieldType } from '../enums/ListFieldType';
-import type { IInternalList } from '@/src/resources/internal-list/models/InternalList';
-import type { IObject } from '@/src/resources/object/models/Object';
+import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
+import type { ObjectModel } from '@/src/resources/object/models/Object';
 
 const TYPE_OPTIONS = Object.values(EListFieldType);
 
@@ -27,6 +29,7 @@ export function useCreateListFieldLogicData({ onSuccess }: { onSuccess: () => vo
     label: yup.string().default('').required(t('admin.settings.fields.validation.labelRequired')),
     type: yup.string().default(EListFieldType.TEXT).required() as any,
     required: yup.boolean().default(false),
+    mask: yup.string().default('').trim().test('mask', t('admin.settings.fields.validation.maskInvalid'), value => !value || isValidMask(value)),
     internal_list_id: yup.number().default(null).nullable(),
     object_id: yup.number().default(null).nullable(),
   }), [t]);
@@ -43,6 +46,7 @@ export function useCreateListFieldLogicData({ onSuccess }: { onSuccess: () => vo
           label: state.label,
           type: state.type,
           required: state.required,
+          mask: state.type === EListFieldType.TEXT ? (state.mask?.trim() || null) : null,
           internal_list_id: state.type === EListFieldType.SELECT ? state.internal_list_id : null,
           object_id: state.type === EListFieldType.OBJECT ? state.object_id : null,
         },
@@ -76,8 +80,8 @@ export function CreateListFieldLogicComponent({
   onCancel,
 }: {
   logicData: ReturnType<typeof useCreateListFieldLogicData>;
-  internalLists: IInternalList[];
-  objects: IObject[];
+  internalLists: InternalList[];
+  objects: ObjectModel[];
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
@@ -129,6 +133,18 @@ export function CreateListFieldLogicComponent({
           {...listFieldField('required')}
           className="col-span-12"
         />
+
+        <UtilsIf condition={(state as any).type === EListFieldType.TEXT}>
+          {() => (
+            <FormTextInput
+              label={t('admin.settings.fields.mask.label')}
+              placeholder={t('admin.settings.fields.mask.placeholder')}
+              description={t('admin.settings.fields.mask.description')}
+              {...listFieldField('mask')}
+              className="col-span-12"
+            />
+          )}
+        </UtilsIf>
 
         {(state as any).type === EListFieldType.SELECT ? (
           <FormSelect

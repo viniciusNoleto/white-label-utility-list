@@ -13,7 +13,6 @@ export function assertDisposableDatabase() {
   }
 }
 
-/** Aplica as migrações uma vez antes da suíte — o mesmo caminho que o deploy usa. */
 export default async function globalSetup() {
   assertDisposableDatabase();
 

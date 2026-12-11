@@ -1,10 +1,11 @@
+import 'server-only';
+
 import ExcelJS from 'exceljs';
-import { count, desc } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { listRecords, listColumns, listFields } from '@/db/schema';
-import { requireApiUser } from '@/libs/auth/dal';
+import { requireApiUser } from '@/libs/auth/session';
 import { jsonError, MESSAGES } from '@/libs/api';
-import { parseListRecordsFilters, buildListRecordsFilterCondition } from '@/libs/list-records-filter';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
+import { parseListRecordsFilters } from '@/libs/list-records-filter';
+import { getListRecordsExportRepository } from '@/src/resources/list-record/repositories/getListRecordsExport';
 import { EXPORT_TOO_LARGE, MAX_EXPORT_ROWS, exportFileName, exportSheetName, resolveExportLocale } from '@/libs/list-records-export';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 
@@ -24,6 +25,9 @@ function formatCellValue(values: Record<string, any>, column: { field_key: strin
 }
 
 export async function GET(request: Request) {
+  const retryAfter = await isRateLimited(request, { scope: 'GET /api/list-records/export', limit: 10 });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiUser(request);
   if (response) return response;
 
@@ -32,24 +36,11 @@ export async function GET(request: Request) {
     const applyFilters = searchParams.get('apply_filters') === 'true';
     const locale = resolveExportLocale(searchParams.get('locale'));
     const filters = applyFilters ? parseListRecordsFilters(searchParams) : [];
-    const searchCondition = await buildListRecordsFilterCondition(filters);
 
-    // Conta antes de carregar: a planilha é montada inteira em memória.
-    const [{ value: rowCount }] = await db.select({ value: count() }).from(listRecords).where(searchCondition);
-    if (rowCount > MAX_EXPORT_ROWS) return jsonError(EXPORT_TOO_LARGE, 413);
+    const exportData = await getListRecordsExportRepository({ filters, maxRows: MAX_EXPORT_ROWS });
+    if (!exportData.ok) return jsonError(EXPORT_TOO_LARGE, 413);
 
-    const [columns, fields, records] = await Promise.all([
-      db.select().from(listColumns),
-      db.select().from(listFields),
-      db
-        .select({ values: listRecords.values })
-        .from(listRecords)
-        .where(searchCondition)
-        .orderBy(desc(listRecords.created_at), desc(listRecords.id))
-        .limit(MAX_EXPORT_ROWS),
-    ]);
-
-    const sortedColumns = [...columns].sort((a, b) => a.position - b.position);
+    const { columns: sortedColumns, fields, records } = exportData;
     const fieldsByKey = Object.fromEntries(fields.map(field => [field.key, field]));
 
     const workbook = new ExcelJS.Workbook();
@@ -58,7 +49,7 @@ export async function GET(request: Request) {
     worksheet.addRow(sortedColumns.map(column => column.label));
 
     for (const record of records) {
-      worksheet.addRow(sortedColumns.map(column => formatCellValue(record.values, column, fieldsByKey)));
+      worksheet.addRow(sortedColumns.map(column => formatCellValue(record.values as Record<string, any>, column, fieldsByKey)));
     }
 
     const buffer = await workbook.xlsx.writeBuffer();

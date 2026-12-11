@@ -24,13 +24,14 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-// Hover aplicado em cada célula (e não no <tr>) com cor opaca e sem transição, para que as
-// células sticky (nº da linha / ações) mudem de cor exatamente junto com as demais.
-const ROW_CELL_HOVER = 'group-hover:bg-gray-50 dark:group-hover:bg-neutral-800';
+// Cor opaca por célula (não no <tr>): as células sticky mudam de cor junto e não empilham camadas translúcidas.
+const ROW_CELL_HOVER = 'group-hover:bg-[#f3f6fa] dark:group-hover:bg-[#1c2433]';
 
-// Fundo do cabeçalho aplicado em cada <th> (e não no <tr>) com cor opaca, para que as colunas
-// sticky não empilhem duas camadas translúcidas. #1d1d1d = neutral-800/40 sobre neutral-900 (fundo do card).
-const HEADER_CELL_BG = 'bg-gray-50 dark:bg-[#1d1d1d]';
+const HEADER_CELL_BG = 'bg-[#f7f6f2] dark:bg-[#1b2230]';
+
+const HEADER_CELL = 'px-5 py-3 text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-[0.08em] whitespace-nowrap border-y border-gray-200 dark:border-neutral-800';
+
+const BODY_CELL_BORDER = 'border-b border-gray-100 dark:border-neutral-800';
 
 export type TableProps<T extends object, U extends Record<string, string>> = {
   title?: string;
@@ -157,7 +158,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
         eachKey={({item: column}) => column.field}
       >
         {({item: column}) => (
-          <td className={`px-6 py-4 text-sm whitespace-nowrap ${column.field === 'actions' || column.field === ROW_NUMBER_FIELD ? 'text-center' : ''} ${column.field === ROW_NUMBER_FIELD ? 'sticky left-0 z-1 bg-white dark:bg-neutral-900' : ''} ${ROW_CELL_HOVER}`}>
+          <td className={`px-5 py-3.5 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap ${BODY_CELL_BORDER} ${column.field === 'actions' || column.field === ROW_NUMBER_FIELD ? 'text-center' : ''} ${column.field === ROW_NUMBER_FIELD ? 'sticky left-0 z-1 bg-white dark:bg-neutral-900 font-mono text-xs text-gray-400 dark:text-gray-500 tabular' : ''} ${ROW_CELL_HOVER}`}>
             {
               renderCells && renderCells[column.field] ?
                 renderCells[column.field]!({
@@ -174,7 +175,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
       </UtilsFor>
 
       {showActions ? (
-        <td className={`px-6 py-4 text-center sticky right-0 z-1 bg-white dark:bg-neutral-900 ${ROW_CELL_HOVER}`}>
+        <td className={`px-5 py-2.5 text-center sticky right-0 z-1 bg-white dark:bg-neutral-900 ${BODY_CELL_BORDER} ${ROW_CELL_HOVER}`}>
           <div className="flex items-center justify-center gap-2">
             <UtilsFor each={typeof actions === 'function' ? actions({ item: row, index: rowIdx }) : (actions || [])}>
               {({item: action}) => (
@@ -198,9 +199,18 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
     <tr>
       <td
         colSpan={colCount}
-        className="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400"
+        className="px-6 py-14 text-center text-sm text-gray-500 dark:text-gray-400"
       >
-        {emptyText ?? t('common.table.emptyDefault')}
+        <div className="flex flex-col items-center gap-3">
+          <span className="flex items-center justify-center w-11 h-11 rounded-full border border-dashed border-gray-300 text-gray-400 dark:border-neutral-700 dark:text-gray-500">
+            <Icon
+              icon="lucide:folder-search"
+              className="w-5 h-5"
+            />
+          </span>
+
+          {emptyText ?? t('common.table.emptyDefault')}
+        </div>
       </td>
     </tr>
   );
@@ -217,7 +227,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
               <th
                 key={column.field}
                 scope="col"
-                className={`px-6 py-3 text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider whitespace-nowrap ${HEADER_CELL_BG} ${column.field === 'actions' || column.field === ROW_NUMBER_FIELD ? 'text-center' : ''} ${column.field === ROW_NUMBER_FIELD ? 'sticky left-0 z-[1]' : ''}`}
+                className={`${HEADER_CELL} ${HEADER_CELL_BG} ${column.field === 'actions' || column.field === ROW_NUMBER_FIELD ? 'text-center' : ''} ${column.field === ROW_NUMBER_FIELD ? 'sticky left-0 z-[1]' : ''}`}
               >
                 {column.field === 'order' ? null : column.label}
               </th>
@@ -227,7 +237,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
           {showActions ? (
             <th
               scope="col"
-              className={`px-6 py-3 text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider text-center sticky right-0 z-[1] ${HEADER_CELL_BG}`}
+              className={`${HEADER_CELL} text-center sticky right-0 z-[1] ${HEADER_CELL_BG}`}
             >
               {t('common.table.actionsColumn')}
             </th>
@@ -235,7 +245,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
         </tr>
       </thead>
 
-      <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+      <tbody>
         <UtilsFor
           each={rows}
           eachKey={({ index: rowIdx }) => rowIds[rowIdx]}
@@ -260,7 +270,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
   const paginationSection = (
     <UtilsIf condition={!!(setPerPage || (lastPage && lastPage > 1))}>
       {() => (
-        <div className={`flex items-center justify-between gap-4 ${paginationPosition === 'top' ? 'pb-4 border-b border-gray-50 dark:border-gray-800 mb-2' : 'pt-4 border-t border-gray-50 dark:border-gray-800 mt-2'}`}>
+        <div className={`flex items-center justify-between gap-4 ${paginationPosition === 'top' ? 'pb-4' : 'pt-4'}`}>
           <UtilsIf condition={!!setPerPage}>
             {() => (
               <div className="flex items-center gap-2">
@@ -301,7 +311,7 @@ export function UtilsTable<T extends object, U extends Record<string, string>>({
       <UtilsIf condition={title}>
         {() => (
           <section className="flex items-center justify-between gap-4 px-2">
-            <span className="text-lg font-semibold">{title}</span>
+            <span className="font-serif text-lg font-semibold">{title}</span>
 
             {alias}
           </section>

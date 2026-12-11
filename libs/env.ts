@@ -1,3 +1,5 @@
+import 'server-only';
+
 const REQUIRED_DATABASE_ENV = ['POSTGRES_HOST', 'POSTGRES_PORT', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_DB'] as const;
 
 export type DatabaseEnv = {
@@ -8,14 +10,6 @@ export type DatabaseEnv = {
   database: string;
 };
 
-/**
- * Lê e valida as variáveis de conexão com o banco.
- *
- * Falha cedo, com uma mensagem que diz exatamente qual variável falta, em vez de
- * deixar o `pg` tentar conectar em `localhost:NaN` e devolver um erro genérico na
- * primeira requisição. Foi exatamente esse o sintoma do deploy em homolog/produção
- * quando o container do app não recebia o `.env`.
- */
 export function readDatabaseEnv(env: NodeJS.ProcessEnv = process.env): DatabaseEnv {
   const missing = REQUIRED_DATABASE_ENV.filter(name => !env[name]);
 

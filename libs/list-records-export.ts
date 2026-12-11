@@ -1,16 +1,9 @@
+import 'server-only';
+
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/shared/constants/locale';
 import { msg } from '@/libs/api';
 
-/**
- * Teto de linhas por exportação.
- *
- * O export monta a planilha inteira em memória (ExcelJS + buffer). Sem teto,
- * qualquer usuário aprovado podia pedir a tabela toda e estourar a memória do
- * container — derrubando o app para todo mundo. A estimativa (export-estimate)
- * informa o limite antes, e a rota de export recusa com 413 se ele for excedido.
- * Para volumes maiores, o caminho é streaming (`ExcelJS.stream.xlsx.WorkbookWriter`)
- * ou um job assíncrono que gera o arquivo e avisa quando estiver pronto.
- */
+// A planilha é montada inteira em memória: sem teto, uma exportação grande derruba o container.
 export const MAX_EXPORT_ROWS = 50_000;
 
 export const EXPORT_TOO_LARGE = msg(

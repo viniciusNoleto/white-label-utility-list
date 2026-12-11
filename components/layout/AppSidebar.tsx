@@ -5,19 +5,25 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { useTranslation } from 'react-i18next';
+import { UtilsFor } from '@/src/components/utils/For';
+import { UtilsIf } from '@/src/components/utils/If';
 import { cn } from '@/src/libs/utils';
 import type { IAuthUser } from '@/src/resources/auth/models/AuthUser';
 import { BRAND_NAME } from '@/src/shared/constants/brand';
 
-const NAV_ITEMS = [
-  { href: '/list', icon: 'lucide:list', labelKey: 'nav.list', adminOnly: false },
-  { href: '/admin/users', icon: 'lucide:user-check', labelKey: 'nav.approvals', adminOnly: true },
-  { href: '/admin/settings', icon: 'lucide:settings', labelKey: 'nav.settings', adminOnly: true },
+type NavItem = { href: string; icon: string; labelKey: string };
+
+const RECORD_NAV_ITEMS: NavItem[] = [
+  { href: '/list', icon: 'lucide:folder-open', labelKey: 'nav.list' },
+];
+
+const ADMIN_NAV_ITEMS: NavItem[] = [
+  { href: '/admin/users', icon: 'lucide:users', labelKey: 'nav.users' },
+  { href: '/admin/settings', icon: 'lucide:sliders-horizontal', labelKey: 'nav.settings' },
 ];
 
 export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const pathname = usePathname();
 
   const initials = user.name
     .split(' ')
@@ -30,38 +36,42 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
     <>
       <div
         className={cn(
-          'fixed inset-0 z-40 bg-black/40 transition-opacity',
+          'fixed inset-0 z-40 bg-neutral-950/40 backdrop-blur-[2px] transition-opacity lg:hidden',
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
         onClick={onClose}
-      />
+       />
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col w-64 shrink-0 bg-white dark:bg-neutral-900 border-r border-gray-200 dark:border-gray-800 transition-transform duration-200 ease-in-out',
-          open ? 'translate-x-0' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-50 flex flex-col w-64 shrink-0 bg-white text-gray-700 border-r border-gray-200 transition-transform dark:bg-neutral-900 dark:text-gray-300 dark:border-neutral-800 duration-200 ease-in-out lg:static lg:z-auto',
+          open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         )}
       >
-        <div className="flex items-center justify-between gap-2 px-5 py-5">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 h-16 px-5 border-b border-gray-200 dark:border-neutral-800">
+          <Link
+            href="/list"
+            onClick={onClose}
+            className="flex items-center gap-3 min-w-0"
+          >
             <Image
-              src="/logo.png"
-              alt={BRAND_NAME}
-              width={100}
-              height={100}
-              className="w-8 h-8"
+              src="/logo.svg"
+              alt=""
+              width={32}
+              height={32}
+              className="w-8 h-8 shrink-0"
             />
 
-            <span className="font-semibold text-[15.5px] text-gray-900 dark:text-gray-100">
+            <span className="font-semibold text-[15px] tracking-tight text-gray-900 truncate dark:text-gray-100">
               {BRAND_NAME}
             </span>
-          </div>
+          </Link>
 
           <button
             type="button"
             aria-label={t('common.actions.close')}
             onClick={onClose}
-            className="flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+            className="flex items-center justify-center w-8 h-8 rounded-sm text-gray-500 hover:bg-gray-100 lg:hidden dark:text-gray-400 dark:hover:bg-neutral-800"
           >
             <Icon
               icon="lucide:x"
@@ -70,17 +80,71 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
           </button>
         </div>
 
-        <nav className="flex flex-col gap-[3px] px-2.5">
-          {NAV_ITEMS.filter(item => !item.adminOnly || user.role === 'admin').map(item => (
+        <nav className="flex flex-col gap-6 px-3 py-6 overflow-y-auto">
+          <SidebarGroup
+            title={t('nav.recordsSection')}
+            items={RECORD_NAV_ITEMS}
+            onNavigate={onClose}
+          />
+
+          <UtilsIf condition={user.role === 'admin'}>
+            {() => (
+              <SidebarGroup
+                title={t('nav.adminSection')}
+                items={ADMIN_NAV_ITEMS}
+                onNavigate={onClose}
+              />
+            )}
+          </UtilsIf>
+        </nav>
+
+        <div className="mt-auto flex items-center shrink-0 gap-3 h-16 px-4 border-t border-gray-200 dark:border-neutral-800">
+          <span className="flex items-center justify-center shrink-0 w-9 h-9 rounded-sm bg-primary-50 font-mono text-xs font-medium text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
+            {initials}
+          </span>
+
+          <div className="flex flex-col min-w-0">
+            <span className="text-sm font-medium text-gray-900 truncate dark:text-gray-100">
+              {user.name}
+            </span>
+
+            <span className="text-[11.5px] text-gray-500 truncate dark:text-gray-400">
+              {user.email}
+            </span>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function SidebarGroup({ title, items, onNavigate }: { title: string; items: NavItem[]; onNavigate: () => void }) {
+  const { t } = useTranslation();
+  const pathname = usePathname();
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="px-3 pb-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
+        {title}
+      </span>
+
+      <UtilsFor
+        each={items}
+        eachKey={({ item }) => item.href}
+      >
+        {({ item }) => {
+          const active = pathname.startsWith(item.href);
+
+          return (
             <Link
-              key={item.href}
               href={item.href}
-              onClick={onClose}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                pathname.startsWith(item.href)
-                  ? 'bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800',
+                'relative flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium transition-colors',
+                active
+                  ? 'bg-primary-50 text-primary-700 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-sm before:bg-primary-500 dark:bg-primary-500/15 dark:text-primary-200 dark:before:bg-primary-300'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-neutral-800 dark:hover:text-gray-100',
               )}
             >
               <Icon
@@ -90,25 +154,9 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
 
               {t(item.labelKey)}
             </Link>
-          ))}
-        </nav>
-
-        <div className="mt-auto flex items-center gap-2.5 p-3.5 border-t border-gray-200 dark:border-gray-800">
-          <span className="flex items-center justify-center shrink-0 w-8 h-8 rounded-full bg-gray-100 dark:bg-neutral-800 text-xs font-medium text-gray-600 dark:text-gray-400">
-            {initials}
-          </span>
-
-          <div className="min-w-0">
-            <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-              {user.name}
-            </div>
-
-            <div className="text-[11.5px] text-gray-400 dark:text-gray-500 truncate">
-              {user.email}
-            </div>
-          </div>
-        </div>
-      </aside>
-    </>
+          );
+        }}
+      </UtilsFor>
+    </div>
   );
 }

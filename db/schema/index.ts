@@ -1,3 +1,5 @@
+import 'server-only';
+
 export * from './users';
 export * from './access-tokens';
 export * from './refresh-tokens';

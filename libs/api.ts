@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { NextResponse } from 'next/server';
 import type { ApiMessage } from '@/shared/types/api';
 
@@ -24,23 +26,7 @@ export const MESSAGES = {
   operationOk: msg('Operação realizada com sucesso.', 'Operación realizada con éxito.', 'Operation completed successfully.'),
 };
 
-/** Resposta 429 padronizada, com `Retry-After`. */
-export function jsonTooManyRequests(retryAfterSeconds: number) {
-  return jsonError(MESSAGES.tooManyRequests, 429, { 'Retry-After': String(retryAfterSeconds) });
-}
-
-/** Converte o `id` de rota em inteiro positivo, ou `null` se for inválido (evita `Number('abc')` = NaN chegando ao banco). */
 export function parseRouteId(id: string): number | null {
   const parsed = Number(id);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-/**
- * Erro "esperado" lançado dentro de uma transação: força o rollback e vira uma
- * resposta JSON com o status certo (404/409/422) em vez de 500.
- */
-export class ApiRouteError extends Error {
-  constructor(public readonly apiMessage: ApiMessage, public readonly status = 422) {
-    super('api route error');
-  }
 }

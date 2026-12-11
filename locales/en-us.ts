@@ -31,22 +31,35 @@ const enUS = {
   },
 
   errorBoundary: {
+    eyebrow: 'System failure',
     title: 'Something went wrong.',
     description: 'Reload the page or contact support.',
     retry: 'Try again',
+    home: 'Back to home',
+    reference: 'Reference',
   },
 
   notFound: {
+    eyebrow: 'Invalid address',
     title: 'Page not found',
     description: 'The address you opened does not exist or was moved.',
     back: 'Back to home',
   },
 
   home: {
-    subtitle: 'A generic, configurable listing system',
-    description: 'Create an account, wait for an administrator to approve it, and manage fully configurable lists — fields, columns and option lists, all without touching code.',
     ctaPrimary: 'Sign in',
     ctaSecondary: 'Create account',
+  },
+
+  archive: {
+    eyebrow: 'Records system',
+    headline: 'Every record in its place.',
+    description: 'Fields, columns and option lists defined by the administrators. Search with per-column filters and export to a spreadsheet.',
+    facts: {
+      approval: 'Access granted by an administrator',
+      session: 'Session protected on the server',
+      export: 'Spreadsheet export (.xlsx)',
+    },
   },
 
   header: {
@@ -66,16 +79,19 @@ const enUS = {
 
   nav: {
     list: 'List',
-    approvals: 'Approvals',
+    users: 'Users',
     settings: 'Settings',
+    recordsSection: 'Records',
+    adminSection: 'Administration',
   },
 
   auth: {
     login: {
       title: 'Sign in',
-      subtitle: 'Access your account to continue',
-      email: { label: 'Email', placeholder: 'you@email.com' },
-      password: { label: 'Password', placeholder: '••••••••' },
+      eyebrow: 'Restricted access',
+      subtitle: 'Enter your credentials to access the system',
+      email: { label: 'Email', placeholder: 'Enter your email' },
+      password: { label: 'Password', placeholder: 'Enter your password' },
       submit: 'Sign in',
       registerPrompt: "Don't have an account yet?",
       registerLink: 'Sign up',
@@ -90,10 +106,11 @@ const enUS = {
     },
     register: {
       title: 'Create account',
+      eyebrow: 'Access request',
       subtitle: 'Your account will be reviewed by an administrator',
-      name: { label: 'Name', placeholder: 'Your full name' },
-      email: { label: 'Email', placeholder: 'you@email.com' },
-      password: { label: 'Password', placeholder: '••••••••' },
+      name: { label: 'Name', placeholder: 'Enter your name' },
+      email: { label: 'Email', placeholder: 'Enter your email' },
+      password: { label: 'Password', placeholder: 'Enter your password' },
       privacy: {
         label: 'I have read and accept the privacy notice',
         description: 'Your name and email are used only to control access to this system. You can ask an administrator to delete your account at any time.',
@@ -121,39 +138,45 @@ const enUS = {
   admin: {
     users: {
       page: {
-        title: 'Account approvals',
-        subtitle: 'Approve or reject requests for access to the system',
+        title: 'Users',
+        subtitle: 'Accounts with access to the system and requests awaiting approval',
       },
       tabs: {
-        pending: 'Pending',
-        approved: 'Approved',
-        rejected: 'Rejected',
+        users: 'Users',
+        pending: 'Pending requests',
       },
       table: {
         empty: 'No users found.',
+        pendingEmpty: 'No pending requests.',
         columns: {
           name: 'Name',
           email: 'Email',
-          status: 'Status',
+          role: 'Role',
+          createdAt: 'Joined',
+          requestedAt: 'Requested on',
         },
       },
-      status: {
-        pending: 'Pending',
-        approved: 'Approved',
-        rejected: 'Rejected',
+      roles: {
+        admin: 'Administrator',
+        user: 'User',
       },
+      you: 'you',
       actions: {
         approve: 'Approve',
         reject: 'Reject',
         delete: 'Delete',
       },
+      reject: {
+        title: 'Reject request',
+        confirm: 'Reject the access request from "{{name}}"? The request is deleted — if needed, the person can sign up again.',
+      },
       delete: {
         title: 'Delete user',
-        confirm: 'Permanently delete the account of "{{name}}"? Sessions end immediately and the personal data of the account is erased. Records this person created stay in the list, without an author.',
+        confirm: 'Permanently delete the account of "{{name}}"? Sessions end immediately and the account\'s personal data is erased. Records this person created stay in the list, without an author.',
       },
       notifications: {
         approveError: 'Could not approve the user.',
-        rejectError: 'Could not reject the user.',
+        rejectError: 'Could not reject the request.',
         deleteError: 'Could not delete the user.',
       },
     },
@@ -196,16 +219,18 @@ const enUS = {
           update: 'Edit field',
           delete: 'Delete field',
         },
-        label: { label: 'Label', placeholder: 'E.g.: Requester' },
-        key: { label: 'Key', placeholder: 'e.g.: requester', description: 'Internal, unique identifier, lowercase (a-z, 0-9, _). Cannot be changed later.' },
+        label: { label: 'Label', placeholder: 'Enter a label' },
+        key: { label: 'Key', placeholder: 'Enter a key', description: 'Internal, unique identifier, lowercase (a-z, 0-9, _). Cannot be changed later.' },
         type: { label: 'Type' },
         required: { label: 'Required field' },
-        internalList: { label: 'List', placeholder: 'Select the option list' },
-        object: { label: 'Object', placeholder: 'Select the object' },
+        mask: { label: 'Mask', placeholder: 'E.g.: 999.999.999-99', description: 'Optional. Use 9 for a digit, a for a letter and * for a letter or digit; other characters are fixed and are not saved.' },
+        internalList: { label: 'List', placeholder: 'Choose a list' },
+        object: { label: 'Object', placeholder: 'Choose an object' },
         validation: {
           keyRequired: 'Key is required',
           keyFormat: 'Use only lowercase letters, numbers and "_"',
           labelRequired: 'Label is required',
+          maskInvalid: 'The mask needs at least one editable character (9, a, A, * or #) and at most 100 characters',
         },
         delete: {
           confirm: 'Are you sure you want to delete the field "{{label}}"? Data already filled in for this field will be kept on existing records, but it will no longer appear on forms.',
@@ -233,9 +258,9 @@ const enUS = {
           update: 'Edit column',
           delete: 'Delete column',
         },
-        field: { label: 'Field', placeholder: 'Select the field' },
-        subPath: { label: 'Sub-field', placeholder: 'Select the sub-field' },
-        label: { label: 'Column label', placeholder: 'E.g.: Address' },
+        field: { label: 'Field', placeholder: 'Choose a field' },
+        subPath: { label: 'Sub-field', placeholder: 'Choose a sub-field' },
+        label: { label: 'Column label', placeholder: 'Enter a label' },
         validation: {
           fieldRequired: 'Field is required',
           labelRequired: 'Label is required',
@@ -256,13 +281,13 @@ const enUS = {
         table: { empty: 'No lists registered.' },
         item: {
           label: 'New item',
-          placeholder: 'Type a name...',
+          placeholder: 'Enter a name',
           empty: 'No items in this list.',
           count_one: '{{count}} item',
           count_other: '{{count}} items',
           color: {
             label: 'Color',
-            placeholder: 'Select a color',
+            placeholder: 'Choose a color',
             options: {
               gray: 'Gray',
               red: 'Red',
@@ -294,8 +319,8 @@ const enUS = {
           updateItem: 'Edit item',
           delete: 'Delete list',
         },
-        name: { label: 'List name', placeholder: 'E.g.: Requesters' },
-        key: { label: 'Key', placeholder: 'e.g.: requesters', description: 'Internal, unique identifier, lowercase (a-z, 0-9, _).' },
+        name: { label: 'List name', placeholder: 'Enter a name' },
+        key: { label: 'Key', placeholder: 'Enter a key', description: 'Internal, unique identifier, lowercase (a-z, 0-9, _).' },
         validation: {
           keyRequired: 'Key is required',
           keyFormat: 'Use only lowercase letters, numbers and "_"',
@@ -325,8 +350,8 @@ const enUS = {
           editParts: 'Edit parts — {{name}}',
           delete: 'Delete object',
         },
-        name: { label: 'Object name', placeholder: 'E.g.: Person' },
-        key: { label: 'Key', placeholder: 'e.g.: person', description: 'Internal, unique identifier, lowercase (a-z, 0-9, _).' },
+        name: { label: 'Object name', placeholder: 'Enter a name' },
+        key: { label: 'Key', placeholder: 'Enter a key', description: 'Internal, unique identifier, lowercase (a-z, 0-9, _).' },
         validation: {
           keyRequired: 'Key is required',
           keyFormat: 'Use only lowercase letters, numbers and "_"',
@@ -341,13 +366,15 @@ const enUS = {
         },
         fields: {
           table: { empty: 'No fields registered.' },
-          label: { placeholder: 'Label' },
-          key: { placeholder: 'key' },
+          label: { placeholder: 'Enter a label' },
+          key: { placeholder: 'Enter a key' },
           required: { label: 'Required field' },
+          mask: { placeholder: 'Mask (optional), e.g.: 999.999.999-99' },
         },
         parts: {
           label: 'Parts',
-          actions: { add: 'Part', edit: 'Edit parts', save: 'Save object' },
+          width: { auto: 'Automatic width', full: 'Take the full row' },
+          actions: { add: 'Part', edit: 'Edit parts', save: 'Save object', reorder: 'Drag to reorder' },
           empty: 'Add the first part — e.g. "Name".',
           count_one: '{{count}} part',
           count_other: '{{count}} parts',
@@ -355,6 +382,9 @@ const enUS = {
             labelRequired: 'Label is required',
             keyRequired: 'Key is required',
             keyFormat: 'Use only lowercase letters, numbers and "_"',
+            labelMax: 'Use at most 150 characters',
+            keyMax: 'Use at most 100 characters',
+            keyDuplicated: 'A part with this key already exists',
             internalListRequired: 'Select a list',
           },
           notifications: {
@@ -368,12 +398,13 @@ const enUS = {
 
   list: {
     page: {
+      eyebrow: 'Records',
       title: 'List',
       subtitle: 'Manage the records of the main table',
     },
     actions: { new: 'New record', export: 'Export' },
-    filters: { column: 'Select column', search: 'Search...', add: 'Add filter', remove: 'Remove filter' },
-    table: { empty: 'No records found.' },
+    filters: { column: 'Choose a column', value: 'Choose a value', search: 'Search...', add: 'Add filter', remove: 'Remove filter' },
+    table: { empty: 'No records found.', copy: { masked: 'With mask', raw: 'Without mask', copied: 'Copied' } },
     modals: {
       create: 'New record',
       update: 'Edit record',
@@ -404,8 +435,8 @@ const enUS = {
     form: {
       validation: {
         required: 'The field "{{label}}" is required',
+        mask: 'Fill in the field "{{label}}" completely',
       },
-      select: { placeholder: 'Select an option' },
       objectBadge: 'Object',
     },
     notifications: {

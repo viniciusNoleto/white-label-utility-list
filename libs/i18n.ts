@@ -26,7 +26,6 @@ i18n
     lowerCaseLng: true,
   });
 
-/** `lang` do <html> acompanha o idioma escolhido (leitores de tela, hifenização, tradução do browser). */
 const HTML_LANG: Record<string, string> = { 'pt-br': 'pt-BR', 'es-mx': 'es-MX', 'en-us': 'en-US' };
 
 function syncDocumentLang(language: string) {

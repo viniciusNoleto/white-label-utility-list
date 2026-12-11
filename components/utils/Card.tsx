@@ -20,9 +20,9 @@ export function UtilsCard({
     <section
       className={
         cn(
-          'rounded-2xl shadow-sm dark:shadow-none',
+          'rounded-md shadow-[0_1px_2px_rgb(15_32_55/0.04)] dark:shadow-none',
           !noPadding && 'p-6',
-          !noBorder && 'border border-gray-200 dark:border-gray-800',
+          !noBorder && 'border border-gray-200 dark:border-neutral-800',
           background,
           className
         )

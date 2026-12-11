@@ -5,10 +5,8 @@ import { renderWithProviders } from '../test-utils';
 import i18n from '@/libs/i18n';
 import { LANGUAGE_STORAGE_KEY } from '@/src/libs/i18n';
 import { AppShell } from '@/src/components/layout/AppShell';
-import { WavesBackground } from '@/src/components/layout/WavesBackground';
+import { ArchivePanel } from '@/src/components/layout/ArchivePanel';
 import { LanguageSwitcher } from '@/src/components/utils/LanguageSwitcher';
-import { AuthHydrator } from '@/src/resources/auth/components/AuthHydrator';
-import { useAuthStore } from '@/src/resources/auth/stores/useAuthStore';
 import { logoutUserService } from '@/src/resources/auth/services/logoutUser';
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };
@@ -60,8 +58,9 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'Menu' }));
     expect(sidebar).toHaveClass('translate-x-0');
 
-    expect(screen.getByRole('link', { name: 'Lista' })).toHaveClass('bg-primary-50');
-    expect(screen.getByRole('link', { name: 'Aprovações' })).toHaveAttribute('href', '/admin/users');
+    expect(screen.getByRole('link', { name: 'Lista' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Usuários' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Usuários' })).toHaveAttribute('href', '/admin/users');
     expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/admin/settings');
 
     await user.click(screen.getByRole('link', { name: 'Configurações' }));
@@ -80,7 +79,7 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'Menu' }));
 
     expect(screen.getByRole('link', { name: 'Lista' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Aprovações' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Usuários' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
 
     const sidebar = screen.getByRole('complementary');
@@ -128,34 +127,17 @@ describe('LanguageSwitcher', () => {
   });
 });
 
-describe('WavesBackground', () => {
-  it('renders decorative waves hidden from assistive technologies', () => {
-    const { container } = renderWithProviders(<WavesBackground />);
+describe('ArchivePanel', () => {
+  it('renders the headline as the page title when asked and hides the illustration from assistive technologies', () => {
+    const { container } = renderWithProviders(<ArchivePanel headlineAs="h1" />);
 
-    expect(container.querySelector('[aria-hidden]')).toBeInTheDocument();
-    expect(container.querySelectorAll('svg')).toHaveLength(3);
-  });
-});
-
-describe('AuthHydrator', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useAuthStore.setState({ user: null, sessionExpired: false });
+    expect(screen.getByRole('heading', { level: 1, name: 'Cada registro no seu lugar.' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[aria-hidden]').length).toBeGreaterThan(0);
   });
 
-  it('stores the initial user from the server', () => {
-    renderWithProviders(<AuthHydrator initialUser={admin as any} />);
+  it('keeps the headline out of the heading outline by default', () => {
+    renderWithProviders(<ArchivePanel />);
 
-    expect(useAuthStore.getState().user).toEqual(admin);
-  });
-
-  it('redirects to the login when the session expires', () => {
-    renderWithProviders(<AuthHydrator initialUser={admin as any} />);
-
-    act(() => useAuthStore.getState().setSessionExpired(true));
-
-    expect(router.push).toHaveBeenCalledWith('/auth/login');
-    expect(router.refresh).toHaveBeenCalled();
-    expect(useAuthStore.getState().sessionExpired).toBe(false);
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 });

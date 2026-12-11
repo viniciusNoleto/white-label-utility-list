@@ -2,13 +2,14 @@ import * as yup from 'yup';
 import type { TFunction } from 'i18next';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
-import type { IObject, IObjectField } from '@/src/resources/object/models/Object';
+import type { ObjectModel, IObjectField } from '@/src/resources/object/models/Object';
+import { isMaskedValueValid } from '@/src/shared/utils/mask';
 
 function isObjectFieldFilled(value: any) {
   return value !== undefined && value !== null && value !== '';
 }
 
-function scalarFieldToYup({ type, label, required }: { type: `${EListFieldType}`; label: string; required: boolean }, t: TFunction) {
+function scalarFieldToYup({ type, label, required, mask }: { type: `${EListFieldType}`; label: string; required: boolean; mask: string | null }, t: TFunction) {
   const requiredMessage = t('list.form.validation.required', { label });
 
   if (type === EListFieldType.NUMBER) {
@@ -16,11 +17,16 @@ function scalarFieldToYup({ type, label, required }: { type: `${EListFieldType}`
     return required ? schema.required(requiredMessage) : schema.optional();
   }
 
-  const schema = yup.string().default('');
+  let schema = yup.string().default('');
+
+  if (type === EListFieldType.TEXT && mask) {
+    schema = schema.test('mask', t('list.form.validation.mask', { label }), value => !value || isMaskedValueValid(value, mask));
+  }
+
   return required ? schema.required(requiredMessage) : schema.optional();
 }
 
-function fieldToYup(field: IListField, objects: IObject[], t: TFunction) {
+function fieldToYup(field: IListField, objects: ObjectModel[], t: TFunction) {
   if (field.type === EListFieldType.OBJECT) {
     const object = objects.find(o => o.id === field.object_id);
     const objectFields = object?.fields ?? [];
@@ -34,7 +40,6 @@ function fieldToYup(field: IListField, objects: IObject[], t: TFunction) {
     let objectSchema: yup.AnyObjectSchema = yup.object(shape);
 
     if (!field.required) {
-      // Objetos opcionais deixados em branco são salvos como `null` (ver normalizeListRecordValues)
       objectSchema = objectSchema.nullable();
 
       const requiredObjectFields = objectFields.filter(f => f.required);
@@ -65,7 +70,7 @@ function fieldToYup(field: IListField, objects: IObject[], t: TFunction) {
   return scalarFieldToYup(field, t);
 }
 
-export function normalizeListRecordValues(fields: IListField[], objects: IObject[], values: Record<string, any>) {
+export function normalizeListRecordValues(fields: IListField[], objects: ObjectModel[], values: Record<string, any>) {
   const normalized: Record<string, any> = { ...values };
 
   fields.forEach((field) => {
@@ -83,7 +88,7 @@ export function normalizeListRecordValues(fields: IListField[], objects: IObject
   return normalized;
 }
 
-export function buildListRecordSchema(fields: IListField[], objects: IObject[], t: TFunction) {
+export function buildListRecordSchema(fields: IListField[], objects: ObjectModel[], t: TFunction) {
   const shape: Record<string, any> = {};
 
   fields.forEach((field) => {

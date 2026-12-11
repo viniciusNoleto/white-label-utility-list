@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appClient } from '@/src/utils/appClient';
-import { useAuthStore } from '@/src/resources/auth/stores/useAuthStore';
 
 const okMessage = { 'pt-br': 'ok', 'es-mx': 'ok', 'en-us': 'ok' };
-const user = { id: 1, name: 'Ana', email: 'ana@example.com', role: 'admin', status: 'approved' };
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
 const fetchMock = vi.fn();
+const assign = vi.fn();
 
 describe('appClient', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    useAuthStore.setState({ user: null, sessionExpired: false });
+    assign.mockReset();
+    vi.stubGlobal('location', { ...window.location, assign });
   });
 
   afterEach(() => {
@@ -63,38 +63,40 @@ describe('appClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('does not try to refresh on auth endpoints', async () => {
+  it('does not try to refresh on the session routes (a 401 there is final: wrong password, no session)', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: false, message: okMessage, data: null }, 401));
 
     await expect(appClient.post('/api/auth/login', { body: {} })).rejects.toBeTruthy();
+
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(assign).not.toHaveBeenCalled();
   });
 
-  it('refreshes the session once on 401, retries and shares the refresh between concurrent requests', async () => {
+  it('refreshes once on 401 (no body: the refresh token travels in the httpOnly cookie), retries, and shares the refresh between concurrent requests', async () => {
     let refreshed = false;
 
     fetchMock.mockImplementation(async (url: string, opts: RequestInit = {}) => {
       if (url === '/api/auth/token/refresh') {
         expect(opts.body).toBeUndefined();
+        expect(JSON.stringify(opts.headers ?? {})).not.toMatch(/token|cookie|authorization/i);
+        await new Promise(resolve => setTimeout(resolve, 10));
         refreshed = true;
-        return jsonResponse({ success: true, message: okMessage, data: { user } });
+        return jsonResponse({ success: true, message: okMessage, data: null });
       }
 
-      // Simula o browser: depois do refresh, os cookies novos vão junto e a API aceita.
       if (refreshed) return jsonResponse({ success: true, message: okMessage, data: url });
 
       return jsonResponse({ success: false, message: okMessage, data: null }, 401);
     });
 
-    const [a, b] = await Promise.all([appClient.get('/api/a'), appClient.get('/api/b')]);
+    const [a, b, c] = await Promise.all([appClient.get('/api/a'), appClient.get('/api/b'), appClient.delete('/api/c')]);
 
-    expect(a.data).toBe('/api/a');
-    expect(b.data).toBe('/api/b');
+    expect([a.data, b.data, c.data]).toEqual(['/api/a', '/api/b', '/api/c']);
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/token/refresh')).toHaveLength(1);
-    expect(useAuthStore.getState().user).toEqual(user);
+    expect(assign).not.toHaveBeenCalled();
   });
 
-  it('retries the original request when the refresh lost a race to another tab (409) without expiring the session', async () => {
+  it('retries the original request when the refresh lost a race to another replica (409), without logging out', async () => {
     let calls = 0;
 
     fetchMock.mockImplementation(async (url: string) => {
@@ -106,26 +108,37 @@ describe('appClient', () => {
       return jsonResponse({ success: true, message: okMessage, data: 'ok' });
     });
 
-    const res = await appClient.get('/api/x');
-
-    expect(res.data).toBe('ok');
-    expect(useAuthStore.getState().sessionExpired).toBe(false);
+    expect((await appClient.get('/api/x')).data).toBe('ok');
+    expect(assign).not.toHaveBeenCalled();
   });
 
-  it('marks the session as expired when the refresh fails', async () => {
-    fetchMock.mockImplementation(async (url: string) => {
-      if (url === '/api/auth/token/refresh') return jsonResponse({ success: false, message: okMessage, data: null }, 401);
-
-      return jsonResponse({ success: false, message: okMessage, data: null }, 401);
-    });
+  it('goes to the login page when the session cannot be renewed', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ success: false, message: okMessage, data: null }, 401));
 
     await expect(appClient.get('/api/x')).rejects.toBeTruthy();
 
-    expect(useAuthStore.getState().sessionExpired).toBe(true);
-    expect(useAuthStore.getState().user).toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/x', '/api/auth/token/refresh']);
+    expect(assign).toHaveBeenCalledWith('/auth/login');
   });
 
   describe('blob', () => {
+    it('renews the session on 401 before downloading (export after the access token expired)', async () => {
+      let refreshed = false;
+
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === '/api/auth/token/refresh') {
+          refreshed = true;
+          return jsonResponse({ success: true, message: okMessage, data: null });
+        }
+
+        if (!refreshed) return jsonResponse({ success: false, message: okMessage, data: null }, 401);
+
+        return new Response('data', { status: 200, headers: { 'Content-Disposition': 'attachment; filename="lista.xlsx"' } });
+      });
+
+      expect((await appClient.blob('/api/export')).filename).toBe('lista.xlsx');
+    });
+
     it('returns the blob and the filename from Content-Disposition', async () => {
       fetchMock.mockResolvedValueOnce(new Response('data', { status: 200, headers: { 'Content-Disposition': 'attachment; filename="lista.xlsx"' } }));
 
@@ -142,25 +155,6 @@ describe('appClient', () => {
       const error = { success: false, message: okMessage, data: null };
       fetchMock.mockResolvedValueOnce(jsonResponse(error, 500));
       await expect(appClient.blob('/api/export')).rejects.toEqual(error);
-    });
-
-    it('renews the session on 401 before downloading (export after the access token expired)', async () => {
-      let refreshed = false;
-
-      fetchMock.mockImplementation(async (url: string) => {
-        if (url === '/api/auth/token/refresh') {
-          refreshed = true;
-          return jsonResponse({ success: true, message: okMessage, data: { user } });
-        }
-
-        if (!refreshed) return jsonResponse({ success: false, message: okMessage, data: null }, 401);
-
-        return new Response('data', { status: 200, headers: { 'Content-Disposition': 'attachment; filename="lista.xlsx"' } });
-      });
-
-      const res = await appClient.blob('/api/export');
-
-      expect(res.filename).toBe('lista.xlsx');
     });
   });
 });

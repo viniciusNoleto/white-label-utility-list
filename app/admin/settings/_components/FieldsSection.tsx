@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Modal } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
+import { UtilsCard } from '@/src/components/utils/Card';
 import { UtilsTable, UtilsTableDragHandle } from '@/src/components/utils/Table';
 import { FormButton } from '@/src/components/form/Button';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
@@ -34,16 +35,19 @@ export function FieldsSection() {
   } = useQuery({
     queryKey: GET_LIST_FIELDS_KEY,
     queryFn: ({ signal }) => getListFieldsService({ signal }),
+    refetchOnMount: false,
   });
 
   const { data: listsData } = useQuery({
     queryKey: GET_INTERNAL_LISTS_KEY,
     queryFn: ({ signal }) => getInternalListsService({ signal }),
+    refetchOnMount: false,
   });
 
   const { data: objectsData } = useQuery({
     queryKey: GET_OBJECTS_KEY,
     queryFn: ({ signal }) => getObjectsService({ signal }),
+    refetchOnMount: false,
   });
 
   const fields = useMemo(() => [...(fieldsData?.data ?? [])].sort((a, b) => a.position - b.position), [fieldsData]);
@@ -131,7 +135,7 @@ export function FieldsSection() {
 
   function openUpdate(field: IListField) {
     setEditingField(field);
-    updateListFieldLogicData.updateListFieldValidatedFormState.setState(field as any);
+    updateListFieldLogicData.updateListFieldValidatedFormState.setState({ ...field, mask: field.mask ?? '' } as any);
     setUpdateOpen(true);
   }
 
@@ -156,72 +160,74 @@ export function FieldsSection() {
         </FormButton>
       </div>
 
-      <UtilsTable
-        rows={fields}
-        rowKey={({ item }) => item.id}
-        loading={fieldsIsFetching}
-        emptyText={t('admin.settings.fields.table.empty')}
-        onReorder={({ index, newIndex }) => reorderFields(index, newIndex)}
-        columns={{
-          order: '',
-          label: t('admin.settings.fields.table.columns.label'),
-          key: t('admin.settings.fields.table.columns.key'),
-          type: t('admin.settings.fields.table.columns.type'),
-          required: t('admin.settings.fields.table.columns.required'),
-          actions: t('common.table.actionsColumn'),
-        }}
-        renderCells={{
-          key: ({ item }) => (
-            <span className="font-mono text-[13px] text-gray-500 dark:text-gray-400">
-              {item.key}
-            </span>
-          ),
-          type: ({ item }) => (
-            <Badge
-              color="gray"
-              variant="light"
-              radius="xl"
-            >
-              {t(`admin.settings.fields.types.${item.type}`)}
-            </Badge>
-          ),
-          required: ({ item }) => (
-            item.required ? (
+      <UtilsCard>
+        <UtilsTable
+          rows={fields}
+          rowKey={({ item }) => item.id}
+          loading={fieldsIsFetching}
+          emptyText={t('admin.settings.fields.table.empty')}
+          onReorder={({ index, newIndex }) => reorderFields(index, newIndex)}
+          columns={{
+            order: '',
+            label: t('admin.settings.fields.table.columns.label'),
+            key: t('admin.settings.fields.table.columns.key'),
+            type: t('admin.settings.fields.table.columns.type'),
+            required: t('admin.settings.fields.table.columns.required'),
+            actions: t('common.table.actionsColumn'),
+          }}
+          renderCells={{
+            key: ({ item }) => (
+              <span className="font-mono text-[13px] text-gray-500 dark:text-gray-400">
+                {item.key}
+              </span>
+            ),
+            type: ({ item }) => (
               <Badge
-                color="primary"
+                color="gray"
+                variant="light"
                 radius="xl"
               >
-                {t('common.words.yes')}
+                {t(`admin.settings.fields.types.${item.type}`)}
               </Badge>
-            ) : (
-              <span className="text-gray-400">
-                {t('common.words.no')}
-              </span>
-            )
-          ),
-          order: () => (
-            <UtilsTableDragHandle />
-          ),
-          actions: ({ item }) => (
-            <div className="flex items-center justify-center gap-1">
-              <FormButton
-                icon="lucide:pencil"
-                tooltip={t('common.actions.edit')}
-                variant="outline"
-                onClick={() => openUpdate(item)}
-              />
+            ),
+            required: ({ item }) => (
+              item.required ? (
+                <Badge
+                  color="primary"
+                  radius="xl"
+                >
+                  {t('common.words.yes')}
+                </Badge>
+              ) : (
+                <span className="text-gray-400">
+                  {t('common.words.no')}
+                </span>
+              )
+            ),
+            order: () => (
+              <UtilsTableDragHandle />
+            ),
+            actions: ({ item }) => (
+              <div className="flex items-center justify-center gap-1">
+                <FormButton
+                  icon="lucide:pencil"
+                  tooltip={t('common.actions.edit')}
+                  variant="outline"
+                  onClick={() => openUpdate(item)}
+                />
 
-              <FormButton
-                icon="lucide:trash-2"
-                tooltip={t('common.actions.delete')}
-                variant="outline"
-                color="red"
-                onClick={() => openDelete(item)}
-              />
-            </div>
-          ),
-        }}
-      />
+                <FormButton
+                  icon="lucide:trash-2"
+                  tooltip={t('common.actions.delete')}
+                  variant="outline"
+                  color="red"
+                  onClick={() => openDelete(item)}
+                />
+              </div>
+            ),
+          }}
+        />
+      </UtilsCard>
 
       <Modal
         opened={createOpen}

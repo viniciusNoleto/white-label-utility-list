@@ -1,9 +1,12 @@
-import { eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { internalLists, listFields, objectFields } from '@/db/schema';
-import { requireApiAdmin } from '@/libs/auth/dal';
+import 'server-only';
+
+import { requireApiAdmin } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
 import { NOTHING_TO_UPDATE } from '@/libs/settings';
+import { EInternalListDisplayStyle } from '@/src/resources/internal-list/enums/InternalListDisplayStyle';
+import { updateInternalListRepository } from '@/src/resources/internal-list/repositories/updateInternalList';
+import { deleteInternalListRepository } from '@/src/resources/internal-list/repositories/deleteInternalList';
 
 const LIST_IN_USE = msg(
   'Esta lista está em uso por um campo (ou por uma parte de objeto) e não pode ser excluída.',
@@ -12,6 +15,9 @@ const LIST_IN_USE = msg(
 );
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'PUT /api/settings/lists/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -20,23 +26,20 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (!listId) return jsonError(MESSAGES.notFound, 404);
 
     const body = await request.json().catch(() => null);
-    const patch: Partial<typeof internalLists.$inferInsert> = {};
+    const patch: Parameters<typeof updateInternalListRepository>[1] = {};
 
     if (body?.name !== undefined) {
       const name = String(body.name).trim();
       if (!name || name.length > 150) return jsonError(MESSAGES.invalidPayload, 422);
       patch.name = name;
     }
-    if (body?.display_style !== undefined) patch.display_style = body.display_style === 'badge' ? 'badge' : 'text';
+    if (body?.display_style !== undefined) {
+      patch.display_style = body.display_style === EInternalListDisplayStyle.BADGE ? EInternalListDisplayStyle.BADGE : EInternalListDisplayStyle.TEXT;
+    }
 
     if (Object.keys(patch).length === 0) return jsonError(NOTHING_TO_UPDATE, 422);
 
-    const [updated] = await db
-      .update(internalLists)
-      .set(patch)
-      .where(eq(internalLists.id, listId))
-      .returning();
-
+    const updated = await updateInternalListRepository(listId, patch);
     if (!updated) return jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(updated, msg('Lista atualizada com sucesso.', 'Lista actualizada con éxito.', 'List updated successfully.'));
@@ -47,6 +50,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'DELETE /api/settings/lists/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -54,18 +60,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const listId = parseRouteId((await params).id);
     if (!listId) return jsonError(MESSAGES.notFound, 404);
 
-    // Antes só olhava `list_fields`; uma parte de objeto usando a lista estourava a FK
-    // (`object_fields.internal_list_id`, NO ACTION) e o admin via um 500 genérico.
-    const [[usedByField], [usedByObjectField]] = await Promise.all([
-      db.select({ id: listFields.id }).from(listFields).where(eq(listFields.internal_list_id, listId)).limit(1),
-      db.select({ id: objectFields.id }).from(objectFields).where(eq(objectFields.internal_list_id, listId)).limit(1),
-    ]);
+    const result = await deleteInternalListRepository(listId);
 
-    if (usedByField || usedByObjectField) return jsonError(LIST_IN_USE, 409);
-
-    const [deleted] = await db.delete(internalLists).where(eq(internalLists.id, listId)).returning({ id: internalLists.id });
-
-    if (!deleted) return jsonError(MESSAGES.notFound, 404);
+    if (!result.ok) return result.reason === 'in_use' ? jsonError(LIST_IN_USE, 409) : jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(null, msg('Lista excluída com sucesso.', 'Lista eliminada con éxito.', 'List deleted successfully.'));
   } catch (error) {

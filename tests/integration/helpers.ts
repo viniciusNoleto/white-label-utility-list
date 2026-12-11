@@ -1,7 +1,7 @@
-import { db } from '@/libs/db';
+import { db } from '@/db/client';
 import { users } from '@/db/schema';
 import { hashPassword } from '@/libs/auth/password';
-import { createSession } from '@/libs/auth/refreshToken';
+import { createSessionRepository } from '@/src/resources/auth/repositories/createSession';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from '@/libs/auth/tokens';
 
 export const BASE_URL = 'http://localhost:3000';
@@ -19,10 +19,9 @@ export async function createUser(overrides: Partial<typeof users.$inferInsert> =
   return user;
 }
 
-/** Cria um usuário com sessão e devolve o header Cookie pronto para as requisições. */
 export async function createAuthenticated(overrides: Partial<typeof users.$inferInsert> = {}) {
   const user = await createUser(overrides);
-  const session = await createSession(user.id);
+  const session = await createSessionRepository(user.id);
 
   return {
     user,
@@ -47,7 +46,6 @@ export function routeParams<T extends Record<string, string>>(params: T) {
   return { params: Promise.resolve(params) };
 }
 
-/** Lê os Set-Cookie de uma resposta como mapa nome → { value, attributes }. */
 export function readSetCookies(response: Response) {
   const cookies: Record<string, { value: string; raw: string }> = {};
 

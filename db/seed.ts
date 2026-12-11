@@ -1,55 +1,45 @@
+import 'server-only';
+
 import { config } from 'dotenv';
 
+// Imports dinâmicos: o cliente do banco lê o .env ao carregar, então o `config()` precisa rodar antes.
 config({ path: '.env' });
 
-import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
-import * as schema from './schema';
-import { users } from './schema';
-import { hashPassword } from '../libs/auth/password';
-
-const pool = new Pool({
-  host: process.env.POSTGRES_HOST,
-  port: Number(process.env.POSTGRES_PORT),
-  user: process.env.POSTGRES_USER,
-  password: process.env.POSTGRES_PASSWORD,
-  database: process.env.POSTGRES_DB,
-});
-
-const db = drizzle(pool, { schema });
-
 async function seed() {
+  const { hashPassword } = await import('../libs/auth/password');
+  const { getUserByEmailRepository } = await import('../resources/user/repositories/getUserByEmail');
+  const { createAdminUserRepository } = await import('../resources/user/repositories/createAdminUser');
+
   const adminName = process.env.SEED_ADMIN_NAME;
-  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
 
-  if (adminName && adminEmail && adminPassword) {
-    const [existingAdmin] = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
-
-    if (!existingAdmin) {
-      console.log(`Creating admin user "${adminEmail}"...`);
-      await db.insert(users).values({
-        name: adminName,
-        email: adminEmail,
-        password_hash: await hashPassword(adminPassword),
-        role: 'admin',
-        status: 'approved',
-      });
-    } else {
-      console.log(`Admin user "${adminEmail}" already exists, skipping.`);
-    }
-  } else {
+  if (!adminName || !adminEmail || !adminPassword) {
     console.warn('SEED_ADMIN_NAME/SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD not set — skipping admin user creation.');
+    return;
   }
 
-  console.log('Seed complete.');
+  if (await getUserByEmailRepository(adminEmail)) {
+    console.log(`Admin user "${adminEmail}" already exists, skipping.`);
+    return;
+  }
+
+  console.log(`Creating admin user "${adminEmail}"...`);
+  await createAdminUserRepository({ name: adminName, email: adminEmail, passwordHash: await hashPassword(adminPassword) });
 }
 
-seed()
-  .then(() => pool.end())
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+async function main() {
+  const { closeDb } = await import('./client');
+
+  try {
+    await seed();
+    console.log('Seed complete.');
+  } finally {
+    await closeDb();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

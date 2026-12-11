@@ -5,7 +5,6 @@ export type RegisterUserServicePayload = {
   name: string;
   email: string;
   password: string;
-  /** Aceite do aviso de privacidade — obrigatório (LGPD). */
   privacy_accepted: boolean;
 };
 

@@ -1,20 +1,26 @@
-import { eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { users } from '@/db/schema';
-import { requireApiAdmin } from '@/libs/auth/dal';
-import { checkAdminCanRemoveAccess } from '@/libs/admin-users';
-import { jsonOk, jsonError, msg, MESSAGES, parseRouteId, ApiRouteError } from '@/libs/api';
+import 'server-only';
 
+import { requireApiAdmin } from '@/libs/auth/session';
+import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
+import { deleteUserRepository } from '@/src/resources/user/repositories/deleteUser';
 
-/**
- * Exclui definitivamente a conta (atende pedido de eliminação de dados pessoais — LGPD, art. 18).
- *
- * - Tokens de acesso/refresh saem por ON DELETE CASCADE (a sessão morre na hora).
- * - Registros criados pelo usuário NÃO são apagados: `list_records.created_by` vira
- *   NULL (ON DELETE SET NULL). O conteúdo dos registros é da operação, não do titular;
- *   se um registro contiver dados pessoais do titular, ele deve ser editado/excluído à parte.
- */
+const CANNOT_DELETE_SELF = msg(
+  'Você não pode excluir a sua própria conta.',
+  'No puedes eliminar tu propia cuenta.',
+  'You cannot delete your own account.',
+);
+
+const LAST_ADMIN = msg(
+  'Esta é a última conta de administrador aprovada. O sistema ficaria sem ninguém para aprovar acessos.',
+  'Esta es la última cuenta de administrador aprobada. El sistema quedaría sin nadie que apruebe accesos.',
+  'This is the last approved administrator account. Nobody would be left to approve access.',
+);
+
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'DELETE /api/admin/users/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { user: admin, response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -22,18 +28,16 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const userId = parseRouteId((await params).id);
     if (!userId) return jsonError(MESSAGES.notFound, 404);
 
-    await db.transaction(async (tx) => {
-      const blocked = await checkAdminCanRemoveAccess(tx, admin!.id, userId);
-      if (blocked) throw new ApiRouteError(blocked, 409);
+    const result = await deleteUserRepository({ actorId: admin.id, userId });
 
-      const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id });
-      if (!deleted) throw new ApiRouteError(MESSAGES.notFound, 404);
-    });
+    if (!result.ok) {
+      if (result.reason === 'not_found') return jsonError(MESSAGES.notFound, 404);
+
+      return jsonError(result.reason === 'self' ? CANNOT_DELETE_SELF : LAST_ADMIN, 409);
+    }
 
     return jsonOk(null, msg('Usuário excluído definitivamente.', 'Usuario eliminado definitivamente.', 'User permanently deleted.'));
   } catch (error) {
-    if (error instanceof ApiRouteError) return jsonError(error.apiMessage, error.status);
-
     console.error('[admin/users:delete]', error);
     return jsonError(MESSAGES.serverError, 500);
   }

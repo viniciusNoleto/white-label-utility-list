@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { pgTable, serial, varchar, integer } from 'drizzle-orm/pg-core';
 
 export const listColumns = pgTable('list_columns', {

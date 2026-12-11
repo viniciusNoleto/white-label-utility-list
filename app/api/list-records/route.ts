@@ -1,15 +1,19 @@
-import { desc, count } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { listRecords } from '@/db/schema';
-import { requireApiUser } from '@/libs/auth/dal';
-import { jsonOk, jsonError, msg, MESSAGES } from '@/libs/api';
-import { parseListRecordsFilters, buildListRecordsFilterCondition } from '@/libs/list-records-filter';
-import { validateListRecordValues } from '@/libs/list-records-validation';
+import 'server-only';
 
-/** Mesmo maior valor que a UI oferece (10/15/25/50/100). Sem teto, `?per_page=1000000` virava um dump da tabela. */
+import { requireApiUser } from '@/libs/auth/session';
+import { jsonOk, jsonError, msg, MESSAGES } from '@/libs/api';
+import { isRateLimited, rateLimitResponse, READ_RATE_LIMIT } from '@/libs/rateLimiter';
+import { parseListRecordsFilters } from '@/libs/list-records-filter';
+import { validateListRecordValues } from '@/libs/list-records-validation';
+import { getListRecordsRepository } from '@/src/resources/list-record/repositories/getListRecords';
+import { createListRecordRepository } from '@/src/resources/list-record/repositories/createListRecord';
+
 const MAX_PER_PAGE = 100;
 
 export async function GET(request: Request) {
+  const retryAfter = await isRateLimited(request, { scope: 'GET /api/list-records', ...READ_RATE_LIMIT });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiUser(request);
   if (response) return response;
 
@@ -18,34 +22,9 @@ export async function GET(request: Request) {
     const page = Math.max(1, Math.floor(Number(searchParams.get('page'))) || 1);
     const perPage = Math.min(MAX_PER_PAGE, Math.max(1, Math.floor(Number(searchParams.get('per_page'))) || 15));
 
-    const filters = parseListRecordsFilters(searchParams);
-    const searchCondition = await buildListRecordsFilterCondition(filters);
+    const records = await getListRecordsRepository({ filters: parseListRecordsFilters(searchParams), page, perPage });
 
-    const [{ value: total }] = await db
-      .select({ value: count() })
-      .from(listRecords)
-      .where(searchCondition);
-
-    const items = await db
-      .select()
-      .from(listRecords)
-      .where(searchCondition)
-      .orderBy(desc(listRecords.created_at), desc(listRecords.id))
-      .limit(perPage)
-      .offset((page - 1) * perPage);
-
-    return jsonOk(
-      {
-        items,
-        meta: {
-          page,
-          per_page: perPage,
-          total,
-          last_page: Math.max(1, Math.ceil(total / perPage)),
-        },
-      },
-      MESSAGES.operationOk,
-    );
+    return jsonOk(records, MESSAGES.operationOk);
   } catch (error) {
     console.error('[list-records:get]', error);
     return jsonError(MESSAGES.serverError, 500);
@@ -53,6 +32,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const retryAfter = await isRateLimited(request, { scope: 'POST /api/list-records' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { user, response } = await requireApiUser(request);
   if (response) return response;
 
@@ -62,10 +44,7 @@ export async function POST(request: Request) {
     const validation = await validateListRecordValues(body?.values);
     if (!validation.ok) return jsonError(validation.message, 422);
 
-    const [created] = await db.insert(listRecords).values({
-      values: validation.values,
-      created_by: user!.id,
-    }).returning();
+    const created = await createListRecordRepository({ values: validation.values, createdBy: user.id });
 
     return jsonOk(created, msg('Registro criado com sucesso.', 'Registro creado con éxito.', 'Record created successfully.'), 201);
   } catch (error) {

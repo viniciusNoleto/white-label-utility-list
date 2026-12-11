@@ -51,7 +51,6 @@ function CreateFieldHarness({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     logicData.createListFieldReset();
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -70,7 +69,6 @@ function UpdateFieldHarness({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     logicData.updateListFieldValidatedFormState.setState({ key: 'situacao', label: 'Situação', type: 'select', required: false, internal_list_id: 10, object_id: null });
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -101,7 +99,6 @@ function CreateColumnHarness({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     logicData.createListColumnReset();
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -120,7 +117,6 @@ function UpdateColumnHarness({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     logicData.updateListColumnValidatedFormState.setState({ label: 'Título' });
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -166,7 +162,7 @@ describe('list-field logics', () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(createListFieldService).toHaveBeenCalledWith({
-      body: { key: 'titulo', label: 'Título', type: 'text', required: true, internal_list_id: null, object_id: null },
+      body: { key: 'titulo', label: 'Título', type: 'text', required: true, mask: null, internal_list_id: null, object_id: null },
     });
     expect(notifications.show).toHaveBeenCalledWith({ message: 'Campo criado', color: 'green' });
   });
@@ -185,7 +181,7 @@ describe('list-field logics', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(createListFieldService).toHaveBeenCalledWith({
-      body: { key: 'situacao', label: 'Situação', type: 'select', required: false, internal_list_id: 10, object_id: null },
+      body: { key: 'situacao', label: 'Situação', type: 'select', required: false, mask: null, internal_list_id: 10, object_id: null },
     }));
   });
 
@@ -201,7 +197,7 @@ describe('list-field logics', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(createListFieldService).toHaveBeenCalledWith({
-      body: { key: 'solicitante', label: 'Solicitante', type: 'object', required: false, internal_list_id: null, object_id: 20 },
+      body: { key: 'solicitante', label: 'Solicitante', type: 'object', required: false, mask: null, internal_list_id: null, object_id: 20 },
     }));
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Chave duplicada', color: 'red' })));
   });
@@ -223,7 +219,7 @@ describe('list-field logics', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(updateListFieldService).toHaveBeenCalledWith({
       fieldId: 5,
-      body: { label: 'Situação', type: 'text', required: true, internal_list_id: null, object_id: null },
+      body: { label: 'Situação', type: 'text', required: true, mask: null, internal_list_id: null, object_id: null },
     });
   });
 

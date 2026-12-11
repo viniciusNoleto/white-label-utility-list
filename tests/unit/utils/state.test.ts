@@ -109,7 +109,6 @@ describe('useValidatedFormState', () => {
   it('field().onValidate validates the latest value even when called by an old field() reference', async () => {
     const { result } = renderHook(() => useValidatedFormState(schema));
 
-    // Referência criada ANTES da mudança — antes ela validava o estado do próprio render.
     const staleEmailField = result.current.field('email');
 
     act(() => {

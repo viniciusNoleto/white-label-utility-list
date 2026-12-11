@@ -33,7 +33,6 @@ function CreateHarness({ onSuccess, onCancel = () => {} }: { onSuccess: (l: any)
 
   useEffect(() => {
     logicData.createInternalListReset();
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -50,7 +49,6 @@ function UpdateHarness({ onSuccess }: { onSuccess: (l: any) => void }) {
 
   useEffect(() => {
     logicData.updateInternalListValidatedFormState.setState({ name: 'Status', display_style: 'text' } as any);
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -79,7 +77,6 @@ function UpdateItemHarness({ onSuccess, showColor }: { onSuccess: (i: any) => vo
 
   useEffect(() => {
     logicData.updateInternalListItemValidatedFormState.setState({ label: 'Aberto', color: null } as any);
-    // Executa apenas na montagem, como o pai faz ao abrir o modal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

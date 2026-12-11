@@ -27,16 +27,7 @@ function sameDeps(a: DependencyList, b: DependencyList) {
   return a.length === b.length && a.every((dep, index) => Object.is(dep, b[index]));
 }
 
-/**
- * Como `useEffect`, mas não roda na montagem — só quando alguma dependência muda.
- *
- * Antes guardava "já renderizou" em `useState` e chamava `setState` dentro do effect
- * (render extra a cada montagem; erro do lint `react-hooks/set-state-in-effect`).
- * Agora compara as deps com as da execução anterior, guardadas em ref. Comparar as
- * deps (e não só um booleano) mantém o comportamento no StrictMode, que monta,
- * desmonta e remonta o componente em dev: na remontagem as deps são as mesmas e o
- * efeito continua não rodando.
- */
+// Compara as deps (não um booleano "já montou") para não disparar na remontagem do StrictMode.
 export function useNotFirstEffect(effect: () => void, deps: DependencyList) {
   const previousDeps = useRef<DependencyList | null>(null);
 

@@ -65,7 +65,6 @@ test('navega entre as abas de configuração pela URL', async ({ page }) => {
 test('listas: cria, adiciona/edita/reordena/remove itens, edita e exclui a lista', async ({ page }) => {
   await openTab(page, 'lists');
 
-  // Validação
   await page.getByRole('button', { name: 'Nova lista' }).click();
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(modal(page).getByText('Nome é obrigatório')).toBeVisible();
@@ -76,7 +75,6 @@ test('listas: cria, adiciona/edita/reordena/remove itens, edita e exclui a lista
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(modal(page)).toBeHidden();
 
-  // A lista recém-criada fica selecionada
   await expect(page.getByText(`Chave: status_${s}`)).toBeVisible();
 
   const itemInput = page.getByLabel('Novo item');
@@ -87,7 +85,6 @@ test('listas: cria, adiciona/edita/reordena/remove itens, edita e exclui a lista
   }
   await expect(page.getByRole('button', { name: new RegExp(`Status ${s}.*3 itens`) })).toBeVisible();
 
-  // Editar item: rótulo e cor
   await listItemRow(page, `A ${s}`).getByRole('button', { name: 'Editar' }).click();
   await modal(page).getByLabel('Novo item').fill(`A1 ${s}`);
   await pickOption(page, modal(page).getByRole('combobox', { name: /Cor/ }), 'Verde');
@@ -95,24 +92,20 @@ test('listas: cria, adiciona/edita/reordena/remove itens, edita e exclui a lista
   await expect(modal(page)).toBeHidden();
   await expect(listItemRow(page, `A1 ${s}`).locator('.mantine-Badge-root')).toHaveAttribute('style', /green/);
 
-  // Reordenar: C para o topo
   await dragTo(page, listItemRow(page, `C ${s}`).getByRole('button').first(), listItemRow(page, `A1 ${s}`).getByRole('button').first());
   await expect.poll(async () => {
     const list = (await api.get<any[]>('/api/settings/lists')).find(l => l.key === `status_${s}`);
     return [...list.items].sort((a: any, b: any) => a.position - b.position).map((i: any) => i.label);
   }).toEqual([`C ${s}`, `A1 ${s}`, `B ${s}`]);
 
-  // Remover item
   await listItemRow(page, `B ${s}`).getByRole('button', { name: 'Excluir' }).click();
   await expect(listItemRow(page, `B ${s}`)).toHaveCount(0);
 
-  // Editar a lista
   await page.getByRole('button', { name: 'Editar', exact: true }).first().click();
   await modal(page).getByLabel('Nome da lista').fill(`Situações ${s}`);
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('button', { name: new RegExp(`Situações ${s}`) })).toBeVisible();
 
-  // Excluir a lista (cancelar primeiro)
   await page.getByRole('button', { name: 'Excluir lista' }).click();
   await expect(modal(page).getByText(`Situações ${s}`)).toBeVisible();
   await modal(page).getByRole('button', { name: 'Cancelar' }).click();
@@ -130,22 +123,21 @@ test('objetos: cria com partes, edita as partes e exclui', async ({ page }) => {
   await modal(page).getByLabel('Nome do objeto').fill(`Pessoa ${s}`);
   await modal(page).getByLabel('Chave').fill(`pessoa_${s}`);
 
-  // Parte inválida bloqueia o envio
   await modal(page).getByRole('button', { name: 'Parte' }).click();
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(modal(page).getByText('Rótulo é obrigatório')).toBeVisible();
 
-  await modal(page).getByPlaceholder('Rótulo').nth(0).fill('Nome');
-  await modal(page).getByPlaceholder('chave').nth(0).fill('nome');
+  await modal(page).getByPlaceholder('Escreva um rótulo').nth(0).fill('Nome');
+  await modal(page).getByPlaceholder('Escreva uma chave').nth(1).fill('nome');
   await modal(page).getByRole('button', { name: 'Campo obrigatório' }).nth(0).click();
 
   await modal(page).getByRole('button', { name: 'Parte' }).click();
-  await modal(page).getByPlaceholder('Rótulo').nth(1).fill('Setor');
-  await modal(page).getByPlaceholder('chave').nth(1).fill('setor');
+  await modal(page).getByPlaceholder('Escreva um rótulo').nth(1).fill('Setor');
+  await modal(page).getByPlaceholder('Escreva uma chave').nth(2).fill('setor');
   await pickOption(page, modal(page).getByRole('combobox').nth(1), 'Seleção (lista)');
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(modal(page).getByText('Selecione uma lista')).toBeVisible();
-  await pickOption(page, modal(page).getByPlaceholder('Selecione a lista de opções'), `Setores ${s}`);
+  await pickOption(page, modal(page).getByPlaceholder('Escolha uma lista'), `Setores ${s}`);
 
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(modal(page)).toBeHidden();
@@ -154,20 +146,18 @@ test('objetos: cria com partes, edita as partes e exclui', async ({ page }) => {
   await expect(objectRow.getByText('2 partes')).toBeVisible();
   await expect(objectRow.getByText('Nome *')).toBeVisible();
 
-  // Editar partes: remove "Setor" e adiciona "Nascimento" (data)
   await objectRow.getByRole('button', { name: 'Editar partes' }).click();
-  await expect(modal(page).getByPlaceholder('chave').nth(0)).toBeDisabled();
+  await expect(modal(page).getByPlaceholder('Escreva uma chave').nth(0)).toBeDisabled();
   await modal(page).getByRole('button', { name: 'Excluir' }).nth(1).click();
   await modal(page).getByRole('button', { name: 'Parte' }).click();
-  await modal(page).getByPlaceholder('Rótulo').nth(1).fill('Nascimento');
-  await modal(page).getByPlaceholder('chave').nth(1).fill('nascimento');
+  await modal(page).getByPlaceholder('Escreva um rótulo').nth(1).fill('Nascimento');
+  await modal(page).getByPlaceholder('Escreva uma chave').nth(1).fill('nascimento');
   await pickOption(page, modal(page).getByRole('combobox').nth(1), 'Data');
   await modal(page).getByRole('button', { name: 'Salvar objeto' }).click();
   await expect(modal(page)).toBeHidden();
   await expect(objectRow.getByText('Nascimento')).toBeVisible();
   await expect(objectRow.getByText('Setor')).toHaveCount(0);
 
-  // Excluir
   await objectRow.getByRole('button', { name: 'Excluir objeto' }).click();
   await modal(page).getByRole('button', { name: 'Excluir' }).click();
   await expect(page.locator('div.p-4\\.5').filter({ hasText: `pessoa_${s}` })).toHaveCount(0);
@@ -197,7 +187,6 @@ test('campos: cria de cada tipo, edita, reordena e exclui', async ({ page }) => 
     await expect(page.getByRole('row').filter({ hasText: key })).toBeVisible();
   };
 
-  // Chave inválida
   await page.getByRole('button', { name: 'Novo campo' }).click();
   await modal(page).getByLabel('Rótulo').fill('X');
   await modal(page).getByLabel('Chave').fill('Chave Inválida');
@@ -217,7 +206,6 @@ test('campos: cria de cada tipo, edita, reordena e exclui', async ({ page }) => 
   await expect(row(`prio_${s}`)).toContainText('Seleção (lista)');
   await expect(row(`contato_${s}`)).toContainText('Objeto');
 
-  // Editar: chave bloqueada, muda rótulo e torna obrigatório
   await row(`qtd_${s}`).getByRole('button', { name: 'Editar' }).click();
   await expect(modal(page).getByLabel('Chave')).toBeDisabled();
   await modal(page).getByLabel('Rótulo').fill(`Quantidade ${s}`);
@@ -226,14 +214,12 @@ test('campos: cria de cada tipo, edita, reordena e exclui', async ({ page }) => 
   await expect(row(`qtd_${s}`)).toContainText(`Quantidade ${s}`);
   await expect(row(`qtd_${s}`)).toContainText('Sim');
 
-  // Reordenar: "Contato" acima de "Notas"
   await dragTo(page, row(`contato_${s}`).getByRole('button').first(), row(`notas_${s}`).getByRole('button').first());
   await expect.poll(async () => {
     const fields = (await api.get<any[]>('/api/settings/fields')).filter(f => f.key.endsWith(s)).sort((a, b) => a.position - b.position);
     return fields.map(f => f.key).indexOf(`contato_${s}`) < fields.map(f => f.key).indexOf(`notas_${s}`);
   }).toBe(true);
 
-  // Excluir
   await row(`notas_${s}`).getByRole('button', { name: 'Excluir' }).click();
   await expect(modal(page).getByText(`Notas ${s}`)).toBeVisible();
   await modal(page).getByRole('button', { name: 'Excluir' }).click();
@@ -264,20 +250,17 @@ test('colunas: cria (inclusive subcampo de objeto), edita, reordena e exclui', a
   const row = (text: string) => page.getByRole('row').filter({ hasText: text });
   await expect(row(`contato_${s}.nome`)).toBeVisible();
 
-  // Editar rótulo
   await row(`prazo_${s}`).getByRole('button', { name: 'Editar' }).click();
   await modal(page).getByLabel('Rótulo da coluna').fill(`Vencimento ${s}`);
   await modal(page).getByRole('button', { name: 'Salvar' }).click();
   await expect(row(`Vencimento ${s}`)).toBeVisible();
 
-  // Reordenar: Contato antes de Título
   await dragTo(page, row(`contato_${s}`).getByRole('button').first(), row(`titulo_${s}`).getByRole('button').first());
   await expect.poll(async () => {
     const columns = (await api.get<any[]>('/api/settings/columns')).filter(c => c.field_key.endsWith(s)).sort((a, b) => a.position - b.position);
     return columns.map(c => c.field_key);
   }).toEqual([`contato_${s}`, `titulo_${s}`, `prazo_${s}`]);
 
-  // Excluir
   await row(`prazo_${s}`).getByRole('button', { name: 'Excluir' }).click();
   await modal(page).getByRole('button', { name: 'Excluir' }).click();
   await expect(row(`prazo_${s}`)).toHaveCount(0);

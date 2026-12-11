@@ -2,6 +2,8 @@ import { appClient } from '@/src/utils/appClient';
 import type { IListRecord } from '../models/ListRecord';
 import type { PaginatedResponse, PayloadQuery } from '@/src/shared/types/api';
 import type { QueryFnCtx } from '@/src/shared/types/tanstack';
+import { Paginated } from '@/src/shared/models/Paginated';
+import { instantiate } from '@/src/utils/instantiate';
 
 export type GetListRecordsServiceFilter = {
   column_id: number;
@@ -26,5 +28,5 @@ export function getListRecordsService({ signal, query }: QueryFnCtx & PayloadQue
 
   const qs = params.toString();
 
-  return appClient.get<PaginatedResponse<IListRecord>>(`/api/list-records${qs ? `?${qs}` : ''}`, { signal });
+  return appClient.get<PaginatedResponse<IListRecord>>(`/api/list-records${qs ? `?${qs}` : ''}`, { signal }).then(instantiate(Paginated<IListRecord>));
 }

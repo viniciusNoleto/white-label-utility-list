@@ -28,7 +28,7 @@ export function useRejectUserLogicData({ userId, onSuccess }: { userId: number; 
   return { rejectUserMutation };
 }
 
-export function RejectUserLogicButton({ logicData }: { logicData: ReturnType<typeof useRejectUserLogicData> }) {
+export function RejectUserLogicComponent({ logicData, userName, onCancel }: { logicData: ReturnType<typeof useRejectUserLogicData>; userName: string; onCancel: () => void }) {
   const { t } = useTranslation();
 
   const {
@@ -36,13 +36,29 @@ export function RejectUserLogicButton({ logicData }: { logicData: ReturnType<typ
   } = logicData;
 
   return (
-    <FormButton
-      icon="lucide:x"
-      tooltip={t('admin.users.actions.reject')}
-      color="red"
-      variant="outline"
-      loading={rejectUserIsPending}
-      onClick={() => rejectUser()}
-    />
+    <div className="flex flex-col gap-4">
+      <p className="text-gray-600 text-sm dark:text-gray-400">
+        {t('admin.users.reject.confirm', { name: userName })}
+      </p>
+
+      <div className="flex justify-end gap-2">
+        <FormButton
+          variant="subtle"
+          color="gray"
+          onClick={onCancel}
+          disabled={rejectUserIsPending}
+        >
+          {t('common.actions.cancel')}
+        </FormButton>
+
+        <FormButton
+          color="red"
+          loading={rejectUserIsPending}
+          onClick={() => rejectUser()}
+        >
+          {t('admin.users.actions.reject')}
+        </FormButton>
+      </div>
+    </div>
   );
 }

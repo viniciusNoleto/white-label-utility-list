@@ -38,7 +38,7 @@ import { CreateInternalListItemInline } from '@/src/resources/internal-list/logi
 import { useUpdateInternalListItemLogicData, UpdateInternalListItemLogicComponent } from '@/src/resources/internal-list/logics/UpdateInternalListItem';
 import { DeleteInternalListItemButton } from '@/src/resources/internal-list/logics/DeleteInternalListItem';
 import { EInternalListDisplayStyle } from '@/src/resources/internal-list/enums/InternalListDisplayStyle';
-import type { IInternalList, IInternalListItem } from '@/src/resources/internal-list/models/InternalList';
+import type { InternalList, IInternalListItem } from '@/src/resources/internal-list/models/InternalList';
 
 function SortableListItem({ id, children }: { id: number; children: React.ReactNode }) {
   const {
@@ -60,7 +60,7 @@ function SortableListItem({ id, children }: { id: number; children: React.ReactN
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-100 dark:border-neutral-800 ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
+      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-sm border border-gray-100 dark:border-neutral-800 ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
     >
       <button
         type="button"
@@ -90,11 +90,11 @@ function InternalListDetail({
   onEditItem,
   onItemChanged,
 }: {
-  list: IInternalList;
-  onReorderItems: (list: IInternalList, fromIndex: number, toIndex: number) => void;
-  onEditList: (list: IInternalList) => void;
-  onDeleteList: (list: IInternalList) => void;
-  onEditItem: (list: IInternalList, item: IInternalListItem) => void;
+  list: InternalList;
+  onReorderItems: (list: InternalList, fromIndex: number, toIndex: number) => void;
+  onEditList: (list: InternalList) => void;
+  onDeleteList: (list: InternalList) => void;
+  onEditItem: (list: InternalList, item: IInternalListItem) => void;
   onItemChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -227,7 +227,7 @@ export function ListsSection() {
   const [editListOpen, setEditListOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editItemOpen, setEditItemOpen] = useState(false);
-  const [editingList, setEditingList] = useState<IInternalList | null>(null);
+  const [editingList, setEditingList] = useState<InternalList | null>(null);
   const [editingItem, setEditingItem] = useState<IInternalListItem | null>(null);
   const [selectedListId, setSelectedListId] = useState<number | null>(null);
 
@@ -238,6 +238,7 @@ export function ListsSection() {
   } = useQuery({
     queryKey: GET_INTERNAL_LISTS_KEY,
     queryFn: ({ signal }) => getInternalListsService({ signal }),
+    refetchOnMount: false,
   });
 
   const lists = useMemo(() => listsData?.data ?? [], [listsData]);
@@ -252,10 +253,10 @@ export function ListsSection() {
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: GET_INTERNAL_LISTS_KEY });
 
-      const previousListsData = queryClient.getQueryData<AppApiResponse<IInternalList[]>>(GET_INTERNAL_LISTS_KEY);
+      const previousListsData = queryClient.getQueryData<AppApiResponse<InternalList[]>>(GET_INTERNAL_LISTS_KEY);
       const positionByItemId = new Map(vars.changes.map(({ itemId, position }) => [itemId, position]));
 
-      queryClient.setQueryData<AppApiResponse<IInternalList[]>>(GET_INTERNAL_LISTS_KEY, old => old && ({
+      queryClient.setQueryData<AppApiResponse<InternalList[]>>(GET_INTERNAL_LISTS_KEY, old => old && ({
         ...old,
         data: old.data.map(list => list.id !== vars.listId ? list : {
           ...list,
@@ -282,7 +283,7 @@ export function ListsSection() {
     },
   });
 
-  function reorderItems(list: IInternalList, fromIndex: number, toIndex: number) {
+  function reorderItems(list: InternalList, fromIndex: number, toIndex: number) {
     const items = [...list.items].sort((a, b) => a.position - b.position);
     const [moved] = items.splice(fromIndex, 1);
     items.splice(toIndex, 0, moved);
@@ -343,18 +344,18 @@ export function ListsSection() {
     setCreateOpen(true);
   }
 
-  function openEditList(list: IInternalList) {
+  function openEditList(list: InternalList) {
     setEditingList(list);
     updateInternalListLogicData.updateInternalListValidatedFormState.setState(list as any);
     setEditListOpen(true);
   }
 
-  function openDelete(list: IInternalList) {
+  function openDelete(list: InternalList) {
     setEditingList(list);
     setDeleteOpen(true);
   }
 
-  function openEditItem(list: IInternalList, item: IInternalListItem) {
+  function openEditItem(list: InternalList, item: IInternalListItem) {
     setEditingList(list);
     setEditingItem(item);
     updateInternalListItemLogicData.updateInternalListItemValidatedFormState.setState(item as any);
@@ -398,7 +399,7 @@ export function ListsSection() {
                     <button
                       type="button"
                       onClick={() => setSelectedListId(list.id)}
-                      className={`text-left px-3 py-2 rounded-lg ${list.id === selectedList?.id ? 'bg-primary-50 dark:bg-primary-950' : 'hover:bg-gray-50 dark:hover:bg-neutral-800'}`}
+                      className={`text-left px-3 py-2 rounded-sm ${list.id === selectedList?.id ? 'bg-primary-50 dark:bg-primary-950' : 'hover:bg-gray-50 dark:hover:bg-neutral-800'}`}
                     >
                       <div className={`text-[13.5px] font-medium ${list.id === selectedList?.id ? 'text-primary-600 dark:text-primary-400' : ''}`}>
                         {list.name}

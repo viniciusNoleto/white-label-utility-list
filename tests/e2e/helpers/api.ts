@@ -7,11 +7,6 @@ export function uniqueSuffix() {
 
 export type AdminApi = Awaited<ReturnType<typeof createAdminApi>>;
 
-/**
- * Cliente da API autenticado como admin — usado para preparar e limpar dados dos testes.
- * A sessão vive nos cookies httpOnly devolvidos pelo login; o contexto de request do
- * Playwright guarda e reenvia esses cookies como um browser faria.
- */
 export async function createAdminApi() {
   const request = await playwrightRequest.newContext({ baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000' });
   const login = await request.post('/api/auth/login', { data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
@@ -20,7 +15,6 @@ export async function createAdminApi() {
   async function call<T = any>(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, data?: unknown): Promise<T> {
     let res = await request[method](url, { data });
 
-    // Access token de 2 min: em suítes longas ele expira — renova como o appClient faz.
     if (res.status() === 401) {
       await request.post('/api/auth/token/refresh');
       res = await request[method](url, { data });
@@ -43,13 +37,11 @@ export async function createAdminApi() {
   };
 }
 
-/** Escolhe uma opção num Select do Mantine. */
 export async function pickOption(page: Page, combobox: Locator, option: string) {
   await combobox.click();
   await page.getByRole('option', { name: option, exact: true }).last().click();
 }
 
-/** Arrasta uma alça do @dnd-kit até a posição de outra. */
 export async function dragTo(page: Page, from: Locator, to: Locator) {
   await from.scrollIntoViewIfNeeded();
   await to.scrollIntoViewIfNeeded();

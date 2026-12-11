@@ -1,17 +1,20 @@
-import { validateAccessToken } from '@/libs/auth/accessToken';
-import { revokeSessionByAccessTokenId, revokeRefreshToken } from '@/libs/auth/refreshToken';
+import 'server-only';
+
 import { clearAuthCookies, getRequestCookie } from '@/libs/auth/cookies';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from '@/libs/auth/tokens';
 import { jsonOk, jsonError, msg, MESSAGES } from '@/libs/api';
+import { getValidAccessTokenRepository } from '@/src/resources/auth/repositories/getValidAccessToken';
+import { revokeSessionRepository } from '@/src/resources/auth/repositories/revokeSession';
 
+// Sem requireApiUser: com o access já vencido ainda precisa revogar o refresh e apagar os cookies.
 export async function POST(request: Request) {
   try {
-    const valid = await validateAccessToken(getRequestCookie(request, ACCESS_TOKEN_COOKIE));
-    if (valid) await revokeSessionByAccessTokenId(valid.id);
+    const accessToken = await getValidAccessTokenRepository(getRequestCookie(request, ACCESS_TOKEN_COOKIE));
 
-    // O access pode já ter expirado; o refresh do cookie é revogado de qualquer forma.
-    const refreshToken = getRequestCookie(request, REFRESH_TOKEN_COOKIE);
-    if (refreshToken) await revokeRefreshToken(refreshToken);
+    await revokeSessionRepository({
+      accessTokenId: accessToken?.id ?? null,
+      refreshToken: getRequestCookie(request, REFRESH_TOKEN_COOKIE),
+    });
 
     const response = jsonOk(null, msg('Sessão encerrada.', 'Sesión cerrada.', 'Signed out.'));
     clearAuthCookies(request, response);

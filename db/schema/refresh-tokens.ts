@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { pgTable, serial, integer, varchar, timestamp, boolean, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { accessTokens } from './access-tokens';
@@ -9,8 +11,7 @@ export const refreshTokens = pgTable('refresh_tokens', {
   family_id: varchar('family_id', { length: 64 }).notNull(),
   token_hash: varchar('token_hash', { length: 64 }).notNull().unique(),
   is_revoked: boolean('is_revoked').notNull().default(false),
-  // Momento em que o token foi trocado por um novo (rotação) ou revogado.
-  // Usado para distinguir requisições concorrentes legítimas de reuso real.
+  // Distingue requisição concorrente legítima de reuso (REFRESH_ROTATION_GRACE_MS).
   revoked_at: timestamp('revoked_at'),
   created_at: timestamp('created_at').notNull().defaultNow(),
 }, table => [

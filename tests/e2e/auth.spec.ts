@@ -86,14 +86,13 @@ test.describe('Sessão em cookies httpOnly', () => {
 
     expect(access?.httpOnly).toBe(true);
     expect(refresh?.httpOnly).toBe(true);
-    expect(access?.sameSite).toBe('Strict');
+    expect(access?.sameSite).toBe('Lax');
     expect(await page.evaluate(() => document.cookie)).not.toContain('access_token');
   });
 
   test('sem access token válido, a navegação renova a sessão pelo refresh e segue logada', async ({ page, context }) => {
     await loginAsAdmin(page);
 
-    // Simula o access token expirado: remove só ele, mantém o refresh.
     const refresh = (await context.cookies()).find(cookie => cookie.name === 'refresh_token')!;
     await context.clearCookies();
     await context.addCookies([refresh]);
@@ -102,5 +101,25 @@ test.describe('Sessão em cookies httpOnly', () => {
 
     await expect(page).toHaveURL(/\/list$/);
     expect((await context.cookies()).some(cookie => cookie.name === 'access_token')).toBe(true);
+  });
+
+  test('sem access token, uma chamada de API toma 401 e o appClient renova pela rota de refresh', async ({ page, context }) => {
+    await loginAsAdmin(page);
+
+    const refreshCalls: number[] = [];
+    page.on('response', (response) => {
+      if (response.url().endsWith('/api/auth/token/refresh')) refreshCalls.push(response.status());
+    });
+
+    const refresh = (await context.cookies()).find(cookie => cookie.name === 'refresh_token')!;
+    await context.clearCookies();
+    await context.addCookies([refresh]);
+
+    await page.getByRole('button', { name: 'Exportar' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Ver tamanho estimado' }).click();
+
+    await expect(page.getByText('tamanho estimado', { exact: false })).toBeVisible();
+    expect(refreshCalls).toEqual([200]);
+    await expect(page).toHaveURL(/\/list/);
   });
 });

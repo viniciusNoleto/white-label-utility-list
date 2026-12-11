@@ -4,7 +4,6 @@ import type { GetListRecordsServiceFilter } from './getListRecords';
 export type ExportListRecordsServiceQuery = {
   filters?: GetListRecordsServiceFilter[];
   apply_filters?: boolean;
-  /** Idioma da planilha (nome da aba e do arquivo). */
   locale?: string;
 };
 

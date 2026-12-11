@@ -13,8 +13,8 @@ import { GET_LIST_CONFIG_KEY } from '@/src/resources/list-config/services/getLis
 import { useCreateObjectLogicData, CreateObjectLogicComponent } from '@/src/resources/object/logics/CreateObject';
 import { useDeleteObjectLogicData, DeleteObjectLogicComponent } from '@/src/resources/object/logics/DeleteObject';
 import { useUpdateObjectPartsLogicData, UpdateObjectPartsLogicComponent } from '@/src/resources/object/logics/UpdateObjectParts';
-import type { IObject } from '@/src/resources/object/models/Object';
-import type { IInternalList } from '@/src/resources/internal-list/models/InternalList';
+import type { ObjectModel } from '@/src/resources/object/models/Object';
+import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
 
 function ObjectRow({
   object,
@@ -23,10 +23,10 @@ function ObjectRow({
   onDeleteObject,
   onPartsChanged,
 }: {
-  object: IObject;
+  object: ObjectModel;
   isLast: boolean;
-  internalLists: IInternalList[];
-  onDeleteObject: (object: IObject) => void;
+  internalLists: InternalList[];
+  onDeleteObject: (object: ObjectModel) => void;
   onPartsChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -136,7 +136,7 @@ export function ObjectsSection() {
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [editingObject, setEditingObject] = useState<IObject | null>(null);
+  const [editingObject, setEditingObject] = useState<ObjectModel | null>(null);
 
   const {
     data: objectsData,
@@ -145,11 +145,13 @@ export function ObjectsSection() {
   } = useQuery({
     queryKey: GET_OBJECTS_KEY,
     queryFn: ({ signal }) => getObjectsService({ signal }),
+    refetchOnMount: false,
   });
 
   const { data: listsData } = useQuery({
     queryKey: GET_INTERNAL_LISTS_KEY,
     queryFn: ({ signal }) => getInternalListsService({ signal }),
+    refetchOnMount: false,
   });
 
   const objects = useMemo(() => objectsData?.data ?? [], [objectsData]);
@@ -181,7 +183,7 @@ export function ObjectsSection() {
     setCreateOpen(true);
   }
 
-  function openDelete(object: IObject) {
+  function openDelete(object: ObjectModel) {
     setEditingObject(object);
     setDeleteOpen(true);
   }

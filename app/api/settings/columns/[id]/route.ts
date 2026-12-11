@@ -1,11 +1,16 @@
-import { eq } from 'drizzle-orm';
-import { db } from '@/libs/db';
-import { listColumns } from '@/db/schema';
-import { requireApiAdmin } from '@/libs/auth/dal';
+import 'server-only';
+
+import { requireApiAdmin } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
+import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
 import { NOTHING_TO_UPDATE } from '@/libs/settings';
+import { updateListColumnRepository } from '@/src/resources/list-column/repositories/updateListColumn';
+import { deleteListColumnRepository } from '@/src/resources/list-column/repositories/deleteListColumn';
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'PUT /api/settings/columns/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -14,7 +19,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (!columnId) return jsonError(MESSAGES.notFound, 404);
 
     const body = await request.json().catch(() => null);
-    const patch: Partial<typeof listColumns.$inferInsert> = {};
+    const patch: { label?: string; position?: number } = {};
 
     if (body?.label !== undefined) {
       const label = String(body.label).trim();
@@ -29,12 +34,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     if (Object.keys(patch).length === 0) return jsonError(NOTHING_TO_UPDATE, 422);
 
-    const [updated] = await db
-      .update(listColumns)
-      .set(patch)
-      .where(eq(listColumns.id, columnId))
-      .returning();
-
+    const updated = await updateListColumnRepository(columnId, patch);
     if (!updated) return jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(updated, msg('Coluna atualizada com sucesso.', 'Columna actualizada con éxito.', 'Column updated successfully.'));
@@ -45,6 +45,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const retryAfter = await isRateLimited(request, { scope: 'DELETE /api/settings/columns/[id]' });
+  if (retryAfter) return rateLimitResponse(retryAfter);
+
   const { response } = await requireApiAdmin(request);
   if (response) return response;
 
@@ -52,9 +55,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const columnId = parseRouteId((await params).id);
     if (!columnId) return jsonError(MESSAGES.notFound, 404);
 
-    const [deleted] = await db.delete(listColumns).where(eq(listColumns.id, columnId)).returning({ id: listColumns.id });
-
-    if (!deleted) return jsonError(MESSAGES.notFound, 404);
+    if (!await deleteListColumnRepository(columnId)) return jsonError(MESSAGES.notFound, 404);
 
     return jsonOk(null, msg('Coluna excluída com sucesso.', 'Columna eliminada con éxito.', 'Column deleted successfully.'));
   } catch (error) {
