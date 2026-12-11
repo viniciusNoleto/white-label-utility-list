@@ -29,6 +29,30 @@ Arquivos de componente são sempre `.tsx`.
 - Chave nova vai nos três arquivos de `locales/` (`pt-br.ts`, `es-mx.ts`, `en-us.ts`), na mesma estrutura.
 - Mensagens vindas da API: `resolveApiMessage(message, i18n.language)`.
 
+### Placeholders
+
+Placeholder é uma instrução genérica de ação + nome do campo, nunca um exemplo:
+
+| Tipo de campo | pt-br | es-mx | en-us |
+|---|---|---|---|
+| Texto (input, textarea) | `Escreva um rótulo` | `Escribe una etiqueta` | `Enter a label` |
+| Seleção (select, multiselect) | `Escolha um campo` | `Elige un campo` | `Choose a field` |
+
+- Nunca cite dados, chaves, campos ou entidades do sistema (`paciente`, `cidade`, `{paciente.rua}`...). O sistema é white-label: o placeholder vale para qualquer cliente.
+- Sintaxe ou formato a explicar vai no `description`, com nomes genéricos (`{campo}`, `{campo.subcampo}`), não no placeholder.
+- Exceção: o campo de máscara mantém um exemplo no placeholder (`Ex.: 999.999.999-99` / `Ej.:` / `E.g.:`), porque é um padrão de tokens e não um dado do sistema.
+
+```ts
+// ❌
+template: { placeholder: 'Ex.: {paciente.cidade}: {paciente.bairro}' }
+
+// ✅
+template: {
+  placeholder: 'Escreva um formato',
+  description: 'Use {campo} ou {campo.subcampo} onde cada valor deve aparecer.',
+}
+```
+
 ## Renderização condicional e listas
 
 Use `UtilsIf` / `UtilsFor` em vez de `&&`, ternário de JSX e `.map()` (`components-utils.md`).

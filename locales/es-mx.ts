@@ -84,6 +84,8 @@ const esMX = {
     users: 'Usuarios',
     settings: 'Configuración',
     recordsSection: 'Registros',
+    dashboard: 'Panel',
+    analyticsSection: 'Análisis',
     adminSection: 'Administración',
   },
 
@@ -262,9 +264,19 @@ const esMX = {
         },
         field: { label: 'Campo', placeholder: 'Elige un campo' },
         subPath: { label: 'Subcampo', placeholder: 'Elige un subcampo' },
+        kind: { field: 'Un campo', template: 'Compuesta (varios campos)' },
+        template: {
+          label: 'Formato',
+          placeholder: 'Escribe un formato',
+          description: 'Escribe el texto de la columna y usa {campo} o {campo.subcampo} donde debe aparecer cada valor. En la lista, cada campo citado se puede filtrar por separado.',
+          insert: { label: 'Insertar campo', placeholder: 'Elige un campo para insertar en el formato' },
+        },
         label: { label: 'Etiqueta de la columna', placeholder: 'Escribe una etiqueta' },
         validation: {
           fieldRequired: 'El campo es obligatorio',
+          templateRequired: 'El formato es obligatorio',
+          templateMax: 'El formato puede tener como máximo {{max}} caracteres',
+          templateNoFields: 'Usa al menos un campo, como {campo} o {campo.subcampo}',
           labelRequired: 'La etiqueta es obligatoria',
         },
         delete: {
@@ -398,6 +410,98 @@ const esMX = {
     },
   },
 
+  dashboard: {
+    page: {
+      title: 'Panel',
+      subtitle: 'Cruza los campos de selección y ve cuántos registros hay en cada combinación',
+    },
+    builder: {
+      groupBy: 'Agrupar por',
+      groupByDescription: 'Hasta 3 campos, en el orden de la lista. El último define los colores del gráfico; con 3 campos, el primero separa un gráfico por valor.',
+      addField: 'Agregar campo',
+      moveUp: 'Subir',
+      remove: 'Quitar',
+      roles: {
+        groups: 'grupos',
+        rows: 'filas',
+        colors: 'colores',
+      },
+      filters: 'Filtros',
+      filterPlaceholder: 'Elige los valores',
+      clearFilters: 'Limpiar',
+    },
+    total: 'Registros',
+    chartTypes: {
+      bar: 'Barras',
+      column: 'Columnas',
+      donut: 'Dona',
+      heatmap: 'Mapa de calor',
+    },
+    chart: {
+      title: 'Gráfico',
+      titleBy: 'Registros por {{fields}}',
+      empty: 'Agrega un campo en "Agrupar por" para ver el gráfico.',
+      noData: 'No se encontraron registros con estos filtros.',
+      emptyValue: 'Sin valor',
+      others: 'Otros',
+      modes: {
+        count: 'Cant.',
+        percent: '%',
+      },
+      records_one: '{{count}} registro',
+      records_other: '{{count}} registros',
+      recordsWord_one: 'registro',
+      recordsWord_other: 'registros',
+      shareOfTotal: '{{share}} del total',
+      ofTotal: 'del total',
+    },
+    highlights: {
+      title: 'Mayores concentraciones',
+    },
+    table: {
+      title: 'Tabla cruzada',
+      titlePercent: 'Tabla cruzada · % por fila',
+      total: 'Total',
+    },
+    report: {
+      open: 'Generar informe',
+      modalTitle: 'Generar informe',
+      formats: {
+        pdf: 'PDF',
+        xlsx: 'Excel',
+      },
+      formatDescriptions: {
+        pdf: 'Abre la impresión con el gráfico, los destacados y la tabla cruzada. Elige "Guardar como PDF" para conservar el archivo.',
+        xlsx: 'Descarga una hoja de cálculo con el resumen, la tabla cruzada y todas las combinaciones.',
+      },
+      title: 'Título',
+      titlePlaceholder: 'Escribe un título',
+      defaultTitle: 'Informe de registros',
+      notes: 'Observaciones',
+      notesPlaceholder: 'Escribe las observaciones',
+      generate: 'Generar',
+      generatedBy: 'Generado por {{author}} el {{date}}',
+      groupedBy: 'Agrupado por',
+      filters: 'Filtros',
+      noFilters: 'Ningún filtro',
+      count: 'Cantidad',
+      share: '% del total',
+      sheets: {
+        overview: 'Resumen',
+        crossTable: 'Tabla cruzada',
+        crossTablePercent: 'Tabla cruzada (%)',
+        combinations: 'Combinaciones',
+      },
+      validation: {
+        titleRequired: 'Indica el título del informe.',
+      },
+      notifications: {
+        downloaded: 'Informe {{filename}} descargado.',
+        error: 'No fue posible generar el informe.',
+      },
+    },
+  },
+
   list: {
     page: {
       eyebrow: 'Registros',
@@ -405,7 +509,7 @@ const esMX = {
       subtitle: 'Gestiona los registros de la tabla principal',
     },
     actions: { new: 'Nuevo registro', export: 'Exportar' },
-    filters: { column: 'Elige una columna', value: 'Elige un valor', search: 'Buscar...', add: 'Agregar filtro', remove: 'Quitar filtro' },
+    filters: { column: 'Elige una columna', anyPart: 'Cualquier parte', value: 'Elige un valor', search: 'Buscar...', add: 'Agregar filtro', remove: 'Quitar filtro' },
     table: { empty: 'No se encontraron registros.', copy: { masked: 'Con máscara', raw: 'Sin máscara', copied: 'Copiado' } },
     modals: {
       create: 'Nuevo registro',

@@ -41,7 +41,7 @@ export function AdminSettingsView({ initialTab }: { initialTab: SettingsTab }) {
   }, [tab, activeTab]);
 
   return (
-    <main className="flex flex-col flex-1 gap-6 p-4 sm:p-6 lg:p-8">
+    <main className="flex flex-col flex-1 gap-6 px-4 py-4 sm:px-5 sm:py-6 lg:px-6 lg:py-8">
       <PageHeader
         eyebrow={t('nav.adminSection')}
         title={t('admin.settings.page.title')}

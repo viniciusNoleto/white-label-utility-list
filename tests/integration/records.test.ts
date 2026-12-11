@@ -143,6 +143,26 @@ describe('record filters', () => {
     expect(body.data.items.map((item: any) => item.values.titulo)).toEqual(['100% pronto']);
   });
 
+  it('composite columns filter by one part, or by any part when no part is given', async () => {
+    const { cookie } = await createAuthenticated();
+    await seedConfig();
+    const [summary] = await db.insert(listColumns).values({ template: '{titulo} - {responsavel.nome}', label: 'Resumo' }).returning();
+    await db.insert(listRecords).values([
+      { values: { titulo: 'Ana', responsavel: { nome: 'Bruno' } } },
+      { values: { titulo: 'Bruno', responsavel: { nome: 'Carla' } } },
+    ]);
+
+    const search = async (filter: object) => {
+      const filters = encodeURIComponent(JSON.stringify([{ column_id: summary.id, ...filter }]));
+      const body = await (await listRecordsGet(apiRequest(`/api/list-records?filters=${filters}`, { cookie }))).json();
+      return body.data.items.map((item: any) => item.values.titulo).sort();
+    };
+
+    expect(await search({ path: 'responsavel.nome', value: 'bruno' })).toEqual(['Ana']);
+    expect(await search({ path: 'titulo', value: 'bruno' })).toEqual(['Bruno']);
+    expect(await search({ value: 'bruno' })).toEqual(['Ana', 'Bruno']);
+  });
+
   it('caps per_page at 100', async () => {
     const { cookie } = await createAuthenticated();
 

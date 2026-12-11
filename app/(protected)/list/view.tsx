@@ -22,7 +22,8 @@ import { useCreateListRecordLogicData, CreateListRecordLogicComponent } from '@/
 import { useUpdateListRecordLogicData, UpdateListRecordLogicComponent } from '@/src/resources/list-record/logics/UpdateListRecord';
 import { useDeleteListRecordLogicData, DeleteListRecordLogicComponent } from '@/src/resources/list-record/logics/DeleteListRecord';
 import { useExportListRecordsLogicData, ExportListRecordsLogicComponent } from '@/src/resources/list-record/logics/ExportListRecords';
-import { formatColumnValue } from './_components/formatColumnValue';
+import { formatColumnValue, getColumnRefField } from './_components/formatColumnValue';
+import { getColumnRefs, type ColumnRef } from '@/src/shared/utils/columnTemplate';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import type { IListRecord } from '@/src/resources/list-record/models/ListRecord';
 import type { IListColumn } from '@/src/resources/list-column/models/ListColumn';
@@ -36,11 +37,12 @@ const PER_PAGE_OPTIONS = [10, 15, 25, 50, 100];
 type ListFilterRow = {
   id: string;
   columnId: string;
+  path: string;
   value: string;
 };
 
 function createEmptyFilterRow(): ListFilterRow {
-  return { id: crypto.randomUUID(), columnId: '', value: '' };
+  return { id: crypto.randomUUID(), columnId: '', path: '', value: '' };
 }
 
 function parseFiltersParam(raw: string | null): ListFilterRow[] {
@@ -52,37 +54,45 @@ function parseFiltersParam(raw: string | null): ListFilterRow[] {
     if (!Array.isArray(parsed)) return [];
 
     return parsed
-      .filter((item): item is { column_id: string | number; value: string } => !!item && (typeof item.column_id === 'string' || typeof item.column_id === 'number'))
-      .map(item => ({ id: crypto.randomUUID(), columnId: String(item.column_id), value: typeof item.value === 'string' ? item.value : '' }));
+      .filter((item): item is { column_id: string | number; path?: unknown; value: string } => !!item && (typeof item.column_id === 'string' || typeof item.column_id === 'number'))
+      .map(item => ({
+        id: crypto.randomUUID(),
+        columnId: String(item.column_id),
+        path: typeof item.path === 'string' ? item.path : '',
+        value: typeof item.value === 'string' ? item.value : '',
+      }));
   } catch {
     return [];
   }
 }
 
-function getColumnInternalList(
-  column: IListColumn | undefined,
+function getFilterRefs(column: IListColumn | undefined, path: string) {
+  if (!column) return [];
+
+  return getColumnRefs(column).filter(ref => !path || ref.path === path);
+}
+
+function getFilterInternalList(
+  refs: ColumnRef[],
   fieldsByKey: Record<string, IListField>,
   objectsById: Record<number, ObjectModel>,
   internalListsById: Record<number, InternalList>,
 ): InternalList | null {
-  if (!column) return null;
+  if (refs.length !== 1) return null;
 
-  const field = fieldsByKey[column.field_key];
-  if (!field) return null;
+  const valueField = getColumnRefField(refs[0], fieldsByKey, objectsById);
+  if (valueField?.type !== EListFieldType.SELECT || !valueField.internal_list_id) return null;
 
-  if (!column.sub_path) {
-    if (field.type !== EListFieldType.SELECT || !field.internal_list_id) return null;
+  return internalListsById[valueField.internal_list_id] ?? null;
+}
 
-    return internalListsById[field.internal_list_id] ?? null;
-  }
+function getColumnRefLabel(ref: ColumnRef, fieldsByKey: Record<string, IListField>, objectsById: Record<number, ObjectModel>) {
+  const field = fieldsByKey[ref.field_key];
+  const fieldLabel = field?.label ?? ref.field_key;
 
-  if (field.type !== EListFieldType.OBJECT || !field.object_id) return null;
+  if (!ref.sub_path) return fieldLabel;
 
-  const subField = objectsById[field.object_id]?.fields.find(objectField => objectField.key === column.sub_path);
-
-  if (!subField || subField.type !== EListFieldType.SELECT || !subField.internal_list_id) return null;
-
-  return internalListsById[subField.internal_list_id] ?? null;
+  return `${fieldLabel} › ${getColumnRefField(ref, fieldsByKey, objectsById)?.label ?? ref.sub_path}`;
 }
 
 export function ListView() {
@@ -131,15 +141,20 @@ function ListViewContent() {
   const activeFilters = useMemo(
     () => filterRows
       .filter(row => row.columnId && row.value.trim())
-      .map((row): GetListRecordsServiceFilter => ({ column_id: Number(row.columnId), value: row.value })),
+      .map((row): GetListRecordsServiceFilter => ({ column_id: Number(row.columnId), path: row.path || null, value: row.value })),
     [filterRows],
   );
 
   const activeFiltersKey = useMemo(() => JSON.stringify(activeFilters), [activeFilters]);
 
   const activeFilterDescriptions = useMemo(
-    () => activeFilters.map(filter => ({ label: columnsById[filter.column_id]?.label ?? String(filter.column_id), value: filter.value })),
-    [activeFilters, columnsById],
+    () => activeFilters.map((filter) => {
+      const columnLabel = columnsById[filter.column_id]?.label ?? String(filter.column_id);
+      const [ref] = filter.path ? getFilterRefs(columnsById[filter.column_id], filter.path) : [];
+
+      return { label: ref ? `${columnLabel} › ${getColumnRefLabel(ref, fieldsByKey, objectsById)}` : columnLabel, value: filter.value };
+    }),
+    [activeFilters, columnsById, fieldsByKey, objectsById],
   );
 
   const lastActiveFiltersKeyRef = useRef(activeFiltersKey);
@@ -169,7 +184,7 @@ function ListViewContent() {
 
     const activeFilters = nextFilterRows
       .filter(row => row.columnId)
-      .map(row => ({ column_id: String(row.columnId), value: row.value }));
+      .map(row => ({ column_id: String(row.columnId), ...(row.path ? { path: row.path } : {}), value: row.value }));
 
     if (activeFilters.length > 0) params.set('filters', JSON.stringify(activeFilters));
 
@@ -253,7 +268,11 @@ function ListViewContent() {
   }
 
   function setFilterColumn(id: string, columnId: string) {
-    setFilterRows(prev => prev.map(row => row.id === id ? { ...row, columnId, value: '' } : row));
+    setFilterRows(prev => prev.map(row => row.id === id ? { ...row, columnId, path: '', value: '' } : row));
+  }
+
+  function setFilterPath(id: string, path: string) {
+    setFilterRows(prev => prev.map(row => row.id === id ? { ...row, path, value: '' } : row));
   }
 
   function setFilterValue(id: string, value: string) {
@@ -281,7 +300,7 @@ function ListViewContent() {
   );
 
   return (
-    <main className="flex flex-col flex-1 gap-6 p-4 sm:p-6 lg:p-8">
+    <main className="flex flex-col flex-1 gap-6 px-4 py-4 sm:px-5 sm:py-6 lg:px-6 lg:py-8">
       <PageHeader
         eyebrow={t('list.page.eyebrow')}
         title={t('list.page.title')}
@@ -316,7 +335,10 @@ function ListViewContent() {
           >
             {({ item: row }) => {
               const column = columnsById[row.columnId ? Number(row.columnId) : -1];
-              const internalList = getColumnInternalList(column, fieldsByKey, objectsById, internalListsById);
+              const internalList = getFilterInternalList(getFilterRefs(column, row.path), fieldsByKey, objectsById, internalListsById);
+              const pathOptions = column?.template
+                ? getColumnRefs(column).map(ref => ({ value: ref.path, label: getColumnRefLabel(ref, fieldsByKey, objectsById) }))
+                : [];
 
               return (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -330,6 +352,19 @@ function ListViewContent() {
                     clearable
                     className="w-full sm:w-56"
                   />
+
+                  <UtilsIf condition={pathOptions.length > 0}>
+                    {() => (
+                      <FormSelect
+                        placeholder={t('list.filters.anyPart')}
+                        data={pathOptions}
+                        value={row.path}
+                        onChange={v => setFilterPath(row.id, v ?? '')}
+                        clearable
+                        className="w-full sm:w-56"
+                      />
+                    )}
+                  </UtilsIf>
 
                   <UtilsIf
                     cases={[

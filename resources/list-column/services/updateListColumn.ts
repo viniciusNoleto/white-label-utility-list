@@ -4,6 +4,7 @@ import type { PayloadBody } from '@/src/shared/types/api';
 
 export type UpdateListColumnServicePayload = {
   label?: string;
+  template?: string;
   position?: number;
 };
 

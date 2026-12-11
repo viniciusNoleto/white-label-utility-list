@@ -17,7 +17,7 @@ As rules descrevem convenções e APIs próprias do projeto (os wrappers diverge
 
 | Se a tarefa... | Leia |
 |---|---|
-| cria ou edita qualquer `.tsx`, ou adiciona texto de interface | `tsx-patterns.md` |
+| cria ou edita qualquer `.tsx`, ou adiciona texto de interface (labels, placeholders, mensagens) | `tsx-patterns.md` |
 | cria arquivo/pasta novo ou não sabe onde algo deve ficar | `file-organization.md` |
 | usa inputs, selects, datas, switch, botões ou `<Form>`, ou monta layout de campos | `components-form.md` |
 | usa renderização condicional, itera array no JSX, painel branco (card) ou aba montada uma vez | `components-utils.md` |

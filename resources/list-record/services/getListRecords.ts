@@ -7,6 +7,7 @@ import { instantiate } from '@/src/utils/instantiate';
 
 export type GetListRecordsServiceFilter = {
   column_id: number;
+  path?: string | null;
   value: string;
 };
 

@@ -1,12 +1,28 @@
 import 'server-only';
 
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { listColumns } from '@/db/schema';
+import { parseColumnTemplate } from '@/src/shared/utils/columnTemplate';
+import { getColumnRefResolverRepository } from './getColumnRefResolver';
 import type { ListColumnRow } from './getListColumns';
 
-export async function updateListColumnRepository(columnId: number, patch: Partial<Pick<ListColumnRow, 'label' | 'position'>>): Promise<ListColumnRow | null> {
-  const [updated] = await db.update(listColumns).set(patch).where(eq(listColumns.id, columnId)).returning();
+export type UpdateListColumnResult = { ok: true; column: ListColumnRow } | { ok: false; reason: 'not_found' | 'invalid_target' };
 
-  return updated ?? null;
+export async function updateListColumnRepository(columnId: number, patch: Partial<Pick<ListColumnRow, 'label' | 'position' | 'template'>>): Promise<UpdateListColumnResult> {
+  if (patch.template !== undefined) {
+    const refs = parseColumnTemplate(patch.template ?? '');
+    const resolveRef = await getColumnRefResolverRepository();
+
+    if (refs.length === 0 || refs.some(ref => !resolveRef(ref))) return { ok: false, reason: 'invalid_target' };
+  }
+
+  // Template só vale para coluna composta: numa coluna simples ele mudaria o tipo dela.
+  const condition = patch.template !== undefined
+    ? and(eq(listColumns.id, columnId), isNotNull(listColumns.template))
+    : eq(listColumns.id, columnId);
+
+  const [updated] = await db.update(listColumns).set(patch).where(condition).returning();
+
+  return updated ? { ok: true, column: updated } : { ok: false, reason: 'not_found' };
 }

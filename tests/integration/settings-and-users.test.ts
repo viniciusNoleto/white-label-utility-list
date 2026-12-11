@@ -38,6 +38,39 @@ describe('settings integrity', () => {
     expect(response.status).toBe(422);
   });
 
+  it('creates composite columns only when every referenced field exists', async () => {
+    const { cookie } = await asAdmin();
+    const [person] = await db.insert(objects).values({ key: 'pessoa', name: 'Pessoa' }).returning();
+    await db.insert(objectFields).values({ object_id: person.id, key: 'cidade', label: 'Cidade', type: 'text' });
+    await db.insert(listFields).values([
+      { key: 'titulo', label: 'Título', type: 'text' },
+      { key: 'paciente', label: 'Paciente', type: 'object', object_id: person.id },
+    ]);
+
+    const create = (template: string) => createColumn(apiRequest('/api/settings/columns', { method: 'POST', cookie, body: { template, label: 'Endereço' } }));
+
+    expect((await create('{titulo}: {paciente.cidade}')).status).toBe(201);
+    expect((await create('{titulo}: {paciente.ghost}')).status).toBe(422);
+    expect((await create('sem campos')).status).toBe(422);
+
+    const [column] = await db.select().from(listColumns);
+    expect(column).toMatchObject({ field_key: null, sub_path: null, template: '{titulo}: {paciente.cidade}' });
+  });
+
+  it('deleting a field referenced by a composite column deletes the column', async () => {
+    const { cookie } = await asAdmin();
+    const [field] = await db.insert(listFields).values({ key: 'titulo', label: 'Título', type: 'text' }).returning();
+    await db.insert(listFields).values({ key: 'outro', label: 'Outro', type: 'text' });
+    await db.insert(listColumns).values([
+      { template: '{titulo} {outro}', label: 'Ambos' },
+      { template: '{outro}', label: 'Outro' },
+    ]);
+
+    await deleteField(apiRequest(`/api/settings/fields/${field.id}`, { method: 'DELETE', cookie }), routeParams({ id: String(field.id) }));
+
+    expect((await db.select().from(listColumns)).map(column => column.label)).toEqual(['Outro']);
+  });
+
   it('reorder is all-or-nothing: one unknown id leaves every position untouched', async () => {
     const { cookie } = await asAdmin();
     const fields = await db.insert(listFields).values([

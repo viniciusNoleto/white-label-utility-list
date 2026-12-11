@@ -116,13 +116,15 @@ function UpdateColumnHarness({ onSuccess }: { onSuccess: () => void }) {
   const logicData = useUpdateListColumnLogicData({ columnId: 8, onSuccess });
 
   useEffect(() => {
-    logicData.updateListColumnValidatedFormState.setState({ label: 'Título' });
+    logicData.updateListColumnValidatedFormState.setState({ label: 'Título', is_template: false, template: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <UpdateListColumnLogicComponent
       logicData={logicData}
+      fields={fields}
+      objects={objects}
       onCancel={() => {}}
     />
   );
@@ -301,6 +303,26 @@ describe('list-column logics', () => {
 
     await waitFor(() => expect(createListColumnService).toHaveBeenCalledWith({ body: { field_key: 'solicitante', sub_path: 'nome', label: 'Solicitante' } }));
     await waitFor(() => expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({ message: 'Coluna já existe', color: 'red' })));
+  });
+
+  it('CreateListColumn creates a composite column from a format with inserted fields', async () => {
+    vi.mocked(createListColumnService).mockResolvedValue(apiOk({ id: 1 }));
+    const onSuccess = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<CreateColumnHarness onSuccess={onSuccess} />);
+
+    await user.click(screen.getByText('Composta (vários campos)'));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Formato é obrigatório')).toBeInTheDocument();
+
+    await choose(user, /Inserir campo/, 'Título');
+    await user.type(screen.getByLabelText('Formato', { exact: false }), ' - ');
+    await choose(user, /Inserir campo/, 'Solicitante › Nome');
+    await user.type(screen.getByLabelText('Rótulo da coluna', { exact: false }), 'Resumo');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(createListColumnService).toHaveBeenCalledWith({ body: { template: '{titulo} - {solicitante.nome}', label: 'Resumo' } });
   });
 
   it('UpdateListColumn updates the label and notifies errors', async () => {

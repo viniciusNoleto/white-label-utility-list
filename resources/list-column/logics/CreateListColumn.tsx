@@ -9,6 +9,10 @@ import { Form } from '@/src/components/form/Form';
 import { FormButton } from '@/src/components/form/Button';
 import { FormTextInput } from '@/src/components/form/TextInput';
 import { FormSelect } from '@/src/components/form/Select';
+import { FormSegmentedControl } from '@/src/components/form/SegmentedControl';
+import { UtilsIf } from '@/src/components/utils/If';
+import { ColumnTemplateInput } from '@/src/app/admin/settings/_components/ColumnTemplateInput';
+import { MAX_COLUMN_TEMPLATE_LENGTH, parseColumnTemplate } from '@/src/shared/utils/columnTemplate';
 import { useValidatedFormState } from '@/src/utils/state';
 import { resolveApiMessage } from '@/src/utils/apiMessage';
 import { createListColumnService } from '../services/createListColumn';
@@ -20,8 +24,20 @@ export function useCreateListColumnLogicData({ onSuccess }: { onSuccess: () => v
   const { t, i18n } = useTranslation();
 
   const createListColumnSchema = useMemo(() => yup.object({
-    field_key: yup.string().default('').required(t('admin.settings.columns.validation.fieldRequired')),
+    kind: yup.string().default('field'),
+    field_key: yup.string().default('').when('kind', {
+      is: 'field',
+      then: schema => schema.required(t('admin.settings.columns.validation.fieldRequired')),
+    }),
     sub_path: yup.string().default('').nullable(),
+    template: yup.string().default('').when('kind', {
+      is: 'template',
+      then: schema => schema
+        .trim()
+        .required(t('admin.settings.columns.validation.templateRequired'))
+        .max(MAX_COLUMN_TEMPLATE_LENGTH, t('admin.settings.columns.validation.templateMax', { max: MAX_COLUMN_TEMPLATE_LENGTH }))
+        .test('refs', t('admin.settings.columns.validation.templateNoFields'), value => !value || parseColumnTemplate(value).length > 0),
+    }),
     label: yup.string().default('').required(t('admin.settings.columns.validation.labelRequired')),
   }), [t]);
 
@@ -31,11 +47,9 @@ export function useCreateListColumnLogicData({ onSuccess }: { onSuccess: () => v
     mutationFn: () => {
       const state = createListColumnValidatedFormState.state;
       return createListColumnService({
-        body: {
-          field_key: state.field_key,
-          sub_path: state.sub_path || null,
-          label: state.label,
-        },
+        body: state.kind === 'template'
+          ? { template: state.template.trim(), label: state.label }
+          : { field_key: state.field_key, sub_path: state.sub_path || null, label: state.label },
       });
     },
     onSuccess: (res) => {
@@ -91,35 +105,61 @@ export function CreateListColumnLogicComponent({
       className="flex flex-col gap-6"
     >
       <div className="form-grid">
-        <FormSelect
-          label={t('admin.settings.columns.field.label')}
-          placeholder={t('admin.settings.columns.field.placeholder')}
-          data={fields}
-          valueField="key"
-          labelField="label"
-          {...columnField('field_key')}
-          onChange={(value) => {
-            setColumnValue('field_key', value ?? '');
-            setColumnValue('sub_path', '');
-          }}
-          clearable={false}
-          required
+        <FormSegmentedControl
+          data={[
+            { value: 'field', label: t('admin.settings.columns.kind.field') },
+            { value: 'template', label: t('admin.settings.columns.kind.template') },
+          ]}
+          {...columnField('kind')}
+          fullWidth
           className="col-span-12"
         />
 
-        {selectedObject ? (
-          <FormSelect
-            label={t('admin.settings.columns.subPath.label')}
-            placeholder={t('admin.settings.columns.subPath.placeholder')}
-            data={[...selectedObject.fields]
-              .sort((a, b) => a.position - b.position)
-              .map(objectField => ({ value: objectField.key, label: objectField.label }))}
-            {...columnField('sub_path')}
-            clearable={false}
-            required
-            className="col-span-12"
-          />
-        ) : null}
+        <UtilsIf condition={state.kind === 'template'}>
+          {() => (
+            <ColumnTemplateInput
+              {...columnField('template')}
+              fields={fields}
+              objects={objects}
+            />
+          )}
+        </UtilsIf>
+
+        <UtilsIf condition={state.kind === 'field'}>
+          {() => (
+            <>
+              <FormSelect
+                label={t('admin.settings.columns.field.label')}
+                placeholder={t('admin.settings.columns.field.placeholder')}
+                data={fields}
+                valueField="key"
+                labelField="label"
+                {...columnField('field_key')}
+                onChange={(value) => {
+                  setColumnValue('field_key', value ?? '');
+                  setColumnValue('sub_path', '');
+                }}
+                clearable={false}
+                required
+                className="col-span-12"
+              />
+
+              {selectedObject ? (
+                <FormSelect
+                  label={t('admin.settings.columns.subPath.label')}
+                  placeholder={t('admin.settings.columns.subPath.placeholder')}
+                  data={[...selectedObject.fields]
+                    .sort((a, b) => a.position - b.position)
+                    .map(objectField => ({ value: objectField.key, label: objectField.label }))}
+                  {...columnField('sub_path')}
+                  clearable={false}
+                  required
+                  className="col-span-12"
+                />
+              ) : null}
+            </>
+          )}
+        </UtilsIf>
 
         <FormTextInput
           label={t('admin.settings.columns.label.label')}

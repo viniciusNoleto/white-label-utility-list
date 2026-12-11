@@ -8,20 +8,29 @@ import { parseListRecordsFilters } from '@/libs/list-records-filter';
 import { getListRecordsExportRepository } from '@/src/resources/list-record/repositories/getListRecordsExport';
 import { EXPORT_TOO_LARGE, MAX_EXPORT_ROWS, exportFileName, exportSheetName, resolveExportLocale } from '@/libs/list-records-export';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
+import type { ColumnRefResolver } from '@/src/resources/list-column/repositories/getColumnRefResolver';
+import type { ListColumnRow } from '@/src/resources/list-column/repositories/getListColumns';
+import { getColumnRefRawValue, getColumnRefs, renderColumnTemplate, type ColumnRef } from '@/src/shared/utils/columnTemplate';
 
-function formatCellValue(values: Record<string, any>, column: { field_key: string; sub_path: string | null }, fieldsByKey: Record<string, { type: string }>) {
-  const raw = column.sub_path ? values[column.field_key]?.[column.sub_path] : values[column.field_key];
+function formatRefValue(values: Record<string, any>, ref: ColumnRef, resolveRef: ColumnRefResolver): string | number {
+  const raw = getColumnRefRawValue(values, ref);
 
   if (raw === null || raw === undefined || raw === '') return '';
 
-  const field = fieldsByKey[column.field_key];
-
-  if (field?.type === EListFieldType.DATE && typeof raw === 'string') {
+  if (resolveRef(ref) === EListFieldType.DATE && typeof raw === 'string') {
     const [year, month, day] = raw.split('-');
     if (year && month && day) return `${day}/${month}/${year}`;
   }
 
   return typeof raw === 'number' ? raw : String(raw);
+}
+
+function formatCellValue(values: Record<string, any>, column: ListColumnRow, resolveRef: ColumnRefResolver) {
+  if (column.template) return renderColumnTemplate(column.template, ref => String(formatRefValue(values, ref, resolveRef)));
+
+  const [ref] = getColumnRefs(column);
+
+  return ref ? formatRefValue(values, ref, resolveRef) : '';
 }
 
 export async function GET(request: Request) {
@@ -40,8 +49,7 @@ export async function GET(request: Request) {
     const exportData = await getListRecordsExportRepository({ filters, maxRows: MAX_EXPORT_ROWS });
     if (!exportData.ok) return jsonError(EXPORT_TOO_LARGE, 413);
 
-    const { columns: sortedColumns, fields, records } = exportData;
-    const fieldsByKey = Object.fromEntries(fields.map(field => [field.key, field]));
+    const { columns: sortedColumns, resolveRef, records } = exportData;
 
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet(exportSheetName(locale));
@@ -49,7 +57,7 @@ export async function GET(request: Request) {
     worksheet.addRow(sortedColumns.map(column => column.label));
 
     for (const record of records) {
-      worksheet.addRow(sortedColumns.map(column => formatCellValue(record.values as Record<string, any>, column, fieldsByKey)));
+      worksheet.addRow(sortedColumns.map(column => formatCellValue(record.values as Record<string, any>, column, resolveRef)));
     }
 
     const buffer = await workbook.xlsx.writeBuffer();

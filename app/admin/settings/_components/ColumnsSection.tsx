@@ -135,7 +135,8 @@ export function ColumnsSection() {
 
   function openUpdate(column: IListColumn) {
     setEditingColumn(column);
-    updateListColumnLogicData.updateListColumnValidatedFormState.setState({ label: column.label });
+    updateListColumnLogicData.updateListColumnValidatedFormState.setState({ label: column.label, is_template: !!column.template, template: column.template ?? '' });
+    updateListColumnLogicData.updateListColumnValidatedFormState.setErrors({});
     setUpdateOpen(true);
   }
 
@@ -177,7 +178,7 @@ export function ColumnsSection() {
           renderCells={{
             field_key: ({ item }) => (
               <span className="font-mono text-[13px] text-gray-500 dark:text-gray-400">
-                {item.sub_path ? `${item.field_key}.${item.sub_path}` : item.field_key}
+                {item.template ?? (item.sub_path ? `${item.field_key}.${item.sub_path}` : item.field_key)}
               </span>
             ),
             order: () => (
@@ -209,7 +210,7 @@ export function ColumnsSection() {
         opened={createOpen}
         onClose={() => setCreateOpen(false)}
         title={t('admin.settings.columns.modals.create')}
-        size="md"
+        size="lg"
         centered
       >
         <CreateListColumnLogicComponent
@@ -224,11 +225,13 @@ export function ColumnsSection() {
         opened={updateOpen}
         onClose={() => setUpdateOpen(false)}
         title={t('admin.settings.columns.modals.update')}
-        size="md"
+        size="lg"
         centered
       >
         <UpdateListColumnLogicComponent
           logicData={updateListColumnLogicData}
+          fields={fields}
+          objects={objects}
           onCancel={() => setUpdateOpen(false)}
         />
       </Modal>

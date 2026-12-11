@@ -5,6 +5,7 @@ import type { ApiMessage } from '@/shared/types/api';
 import type { FieldReferenceError } from '@/src/resources/list-field/repositories/checkFieldReferences';
 import { EListFieldType, OBJECT_FIELD_TYPES } from '@/src/resources/list-field/enums/ListFieldType';
 import { isValidMask } from '@/shared/utils/mask';
+import { MAX_COLUMN_TEMPLATE_LENGTH, parseColumnTemplate } from '@/shared/utils/columnTemplate';
 
 export const LIST_FIELD_TYPES: readonly string[] = Object.values(EListFieldType);
 export const OBJECT_SUB_FIELD_TYPES: readonly string[] = OBJECT_FIELD_TYPES;
@@ -41,6 +42,22 @@ export function parseOptionalMask(value: unknown): string | null | undefined | f
   if (!mask) return null;
 
   return isValidMask(mask) ? mask : false;
+}
+
+export const INVALID_COLUMN_TARGET = msg(
+  'A coluna aponta para um campo (ou subcampo) que não existe.',
+  'La columna apunta a un campo (o subcampo) que no existe.',
+  'The column points to a field (or sub-field) that does not exist.',
+);
+
+// `false` = inválido; a existência dos campos citados é conferida no repository.
+export function parseColumnTemplateInput(value: unknown): string | false {
+  if (typeof value !== 'string') return false;
+
+  const template = value.trim();
+  if (!template || template.length > MAX_COLUMN_TEMPLATE_LENGTH || parseColumnTemplate(template).length === 0) return false;
+
+  return template;
 }
 
 export type PositionChange = { id: number; position: number };

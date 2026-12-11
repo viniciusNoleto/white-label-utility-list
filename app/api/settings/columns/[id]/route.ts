@@ -3,7 +3,7 @@ import 'server-only';
 import { requireApiAdmin } from '@/libs/auth/session';
 import { jsonOk, jsonError, msg, MESSAGES, parseRouteId } from '@/libs/api';
 import { isRateLimited, rateLimitResponse } from '@/libs/rateLimiter';
-import { NOTHING_TO_UPDATE } from '@/libs/settings';
+import { INVALID_COLUMN_TARGET, NOTHING_TO_UPDATE, parseColumnTemplateInput } from '@/libs/settings';
 import { updateListColumnRepository } from '@/src/resources/list-column/repositories/updateListColumn';
 import { deleteListColumnRepository } from '@/src/resources/list-column/repositories/deleteListColumn';
 
@@ -19,7 +19,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (!columnId) return jsonError(MESSAGES.notFound, 404);
 
     const body = await request.json().catch(() => null);
-    const patch: { label?: string; position?: number } = {};
+    const patch: { label?: string; position?: number; template?: string } = {};
 
     if (body?.label !== undefined) {
       const label = String(body.label).trim();
@@ -31,13 +31,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       if (!Number.isInteger(position) || position < 0) return jsonError(MESSAGES.invalidPayload, 422);
       patch.position = position;
     }
+    if (body?.template !== undefined) {
+      const template = parseColumnTemplateInput(body.template);
+      if (template === false) return jsonError(MESSAGES.invalidPayload, 422);
+      patch.template = template;
+    }
 
     if (Object.keys(patch).length === 0) return jsonError(NOTHING_TO_UPDATE, 422);
 
-    const updated = await updateListColumnRepository(columnId, patch);
-    if (!updated) return jsonError(MESSAGES.notFound, 404);
+    const result = await updateListColumnRepository(columnId, patch);
+    if (!result.ok) return result.reason === 'invalid_target' ? jsonError(INVALID_COLUMN_TARGET, 422) : jsonError(MESSAGES.notFound, 404);
 
-    return jsonOk(updated, msg('Coluna atualizada com sucesso.', 'Columna actualizada con éxito.', 'Column updated successfully.'));
+    return jsonOk(result.column, msg('Coluna atualizada com sucesso.', 'Columna actualizada con éxito.', 'Column updated successfully.'));
   } catch (error) {
     console.error('[settings/columns:put]', error);
     return jsonError(MESSAGES.serverError, 500);

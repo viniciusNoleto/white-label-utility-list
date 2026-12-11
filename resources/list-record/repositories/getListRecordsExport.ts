@@ -2,7 +2,8 @@ import 'server-only';
 
 import { asc, count, desc } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { listColumns, listFields, listRecords } from '@/db/schema';
+import { listColumns, listRecords } from '@/db/schema';
+import { getColumnRefResolverRepository } from '@/src/resources/list-column/repositories/getColumnRefResolver';
 import type { ListRecordsFilter } from '@/libs/list-records-filter';
 import { getListRecordsFilterConditionRepository } from './getListRecordsFilterCondition';
 
@@ -13,9 +14,9 @@ export async function getListRecordsExportRepository({ filters, maxRows }: { fil
 
   if (total > maxRows) return { ok: false as const, reason: 'too_large' as const };
 
-  const [columns, fields, records] = await Promise.all([
+  const [columns, resolveRef, records] = await Promise.all([
     db.select().from(listColumns).orderBy(asc(listColumns.position)),
-    db.select().from(listFields),
+    getColumnRefResolverRepository(),
     db
       .select({ values: listRecords.values })
       .from(listRecords)
@@ -24,5 +25,5 @@ export async function getListRecordsExportRepository({ filters, maxRows }: { fil
       .limit(maxRows),
   ]);
 
-  return { ok: true as const, columns, fields, records };
+  return { ok: true as const, columns, resolveRef, records };
 }

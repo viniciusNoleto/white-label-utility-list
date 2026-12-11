@@ -1,33 +1,23 @@
 import 'server-only';
 
-import { and, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { escapeLikePattern, type ListRecordsFilter } from '@/libs/list-records-filter';
-import { listColumns, listFields, listRecords, objectFields } from '@/db/schema';
+import { listColumns, listRecords } from '@/db/schema';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
+import { getColumnRefResolverRepository } from '@/src/resources/list-column/repositories/getColumnRefResolver';
+import { getColumnRefs } from '@/src/shared/utils/columnTemplate';
 
 // Select usa igualdade, não ILIKE: com busca parcial, filtrar "Ativo" traria também "Inativo".
+// Coluna composta: `path` escolhe a parte; sem ele, basta qualquer parte casar.
 export async function getListRecordsFilterConditionRepository(filters: ListRecordsFilter[]): Promise<SQL | undefined> {
   if (filters.length === 0) return undefined;
 
   const columnRows = await db.select().from(listColumns).where(inArray(listColumns.id, filters.map(filter => filter.column_id)));
   if (columnRows.length === 0) return undefined;
 
-  const [fieldRows, objectFieldRows] = await Promise.all([
-    db.select({ key: listFields.key, type: listFields.type, object_id: listFields.object_id }).from(listFields),
-    db.select({ object_id: objectFields.object_id, key: objectFields.key, type: objectFields.type }).from(objectFields),
-  ]);
-
+  const resolveRef = await getColumnRefResolverRepository();
   const columnsById = new Map(columnRows.map(column => [column.id, column]));
-  const fieldsByKey = new Map(fieldRows.map(field => [field.key, field]));
-
-  function columnType(column: { field_key: string; sub_path: string | null }) {
-    const field = fieldsByKey.get(column.field_key);
-    if (!field) return null;
-    if (!column.sub_path) return field.type;
-
-    return objectFieldRows.find(sub => sub.object_id === field.object_id && sub.key === column.sub_path)?.type ?? null;
-  }
 
   const conditions: SQL[] = [];
 
@@ -35,13 +25,20 @@ export async function getListRecordsFilterConditionRepository(filters: ListRecor
     const column = columnsById.get(filter.column_id);
     if (!column) continue;
 
-    const target = column.sub_path
-      ? sql`(${listRecords.values} -> ${column.field_key} ->> ${column.sub_path})`
-      : sql`(${listRecords.values} ->> ${column.field_key})`;
+    const refs = getColumnRefs(column).filter(ref => !filter.path || ref.path === filter.path);
 
-    conditions.push(columnType(column) === EListFieldType.SELECT
-      ? sql`lower(${target}) = lower(${filter.value})`
-      : sql`${target} ILIKE ${`%${escapeLikePattern(filter.value)}%`}`);
+    const refConditions = refs.map((ref) => {
+      const target = ref.sub_path
+        ? sql`(${listRecords.values} -> ${ref.field_key} ->> ${ref.sub_path})`
+        : sql`(${listRecords.values} ->> ${ref.field_key})`;
+
+      return resolveRef(ref) === EListFieldType.SELECT
+        ? sql`lower(${target}) = lower(${filter.value})`
+        : sql`${target} ILIKE ${`%${escapeLikePattern(filter.value)}%`}`;
+    });
+
+    const condition = refConditions.length > 1 ? or(...refConditions) : refConditions[0];
+    if (condition) conditions.push(condition);
   }
 
   return conditions.length > 0 ? and(...conditions) : undefined;

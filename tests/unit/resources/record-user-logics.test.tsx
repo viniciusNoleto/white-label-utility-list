@@ -193,6 +193,15 @@ describe('formatColumnValue', () => {
     expect(formatColumnValue({ qtd: 5 }, column('qtd'), fieldsByKey, listsById, objectsById)).toBe('5');
   });
 
+  it('renders composite columns from their format, masking each part and hiding fully empty ones', () => {
+    const maskedFieldsByKey = { ...fieldsByKey, doc: field({ key: 'doc', label: 'Doc', type: 'text', mask: '999.999.999-99' }) };
+    const composite = { id: 2, label: 'Resumo', field_key: null, sub_path: null, template: '{titulo} ({doc}) até {prazo}', position: 0 } as any;
+
+    expect(formatColumnValue({ titulo: 'A', doc: '12345678901', prazo: '2026-11-10' }, composite, maskedFieldsByKey, listsById, objectsById)).toBe('A (123.456.789-01) até 10/11/2026');
+    expect(formatColumnValue({ titulo: 'A' }, composite, maskedFieldsByKey, listsById, objectsById)).toBe('A () até ');
+    expect(formatColumnValue({}, composite, maskedFieldsByKey, listsById, objectsById)).toBe('—');
+  });
+
   it('shows masked values with buttons to copy them with or without the mask', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();

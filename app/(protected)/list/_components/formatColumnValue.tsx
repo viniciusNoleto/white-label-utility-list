@@ -1,13 +1,37 @@
-import _get from 'lodash-es/get';
 import { Badge } from '@mantine/core';
 import { EListFieldType } from '@/src/resources/list-field/enums/ListFieldType';
 import { EInternalListDisplayStyle } from '@/src/resources/internal-list/enums/InternalListDisplayStyle';
 import type { IListColumn } from '@/src/resources/list-column/models/ListColumn';
 import type { IListField } from '@/src/resources/list-field/models/ListField';
+import type { IObjectField, ObjectModel } from '@/src/resources/object/models/Object';
 import type { InternalList } from '@/src/resources/internal-list/models/InternalList';
-import type { ObjectModel } from '@/src/resources/object/models/Object';
 import { applyMask } from '@/src/shared/utils/mask';
+import { getColumnRefRawValue, getColumnRefs, renderColumnTemplate, type ColumnRef } from '@/src/shared/utils/columnTemplate';
 import { MaskedValueCell } from './MaskedValueCell';
+
+export function getColumnRefField(
+  ref: ColumnRef,
+  fieldsByKey: Record<string, IListField>,
+  objectsById: Record<number, ObjectModel>,
+): IListField | IObjectField | undefined {
+  const field = fieldsByKey[ref.field_key];
+  if (!ref.sub_path) return field;
+
+  return objectsById[field?.object_id ?? 0]?.fields.find(objectField => objectField.key === ref.sub_path);
+}
+
+function formatPlainValue(raw: unknown, valueField: IListField | IObjectField | undefined) {
+  if (raw === null || raw === undefined || raw === '') return '';
+
+  if (valueField?.type === EListFieldType.DATE && typeof raw === 'string') {
+    const [year, month, day] = raw.split('-');
+    if (year && month && day) return `${day}/${month}/${year}`;
+  }
+
+  if (valueField?.type === EListFieldType.TEXT && valueField.mask && typeof raw === 'string') return applyMask(raw, valueField.mask);
+
+  return String(raw);
+}
 
 export function formatColumnValue(
   values: Record<string, any>,
@@ -16,20 +40,21 @@ export function formatColumnValue(
   internalListsById: Record<number, InternalList>,
   objectsById: Record<number, ObjectModel>,
 ) {
-  const field = fieldsByKey[column.field_key];
-  const valueField = column.sub_path
-    ? objectsById[field?.object_id ?? 0]?.fields.find(objectField => objectField.key === column.sub_path)
-    : field;
-  const raw = column.sub_path
-    ? _get(values, `${column.field_key}.${column.sub_path}`)
-    : values[column.field_key];
+  if (column.template) {
+    const text = renderColumnTemplate(column.template, ref => formatPlainValue(getColumnRefRawValue(values, ref), getColumnRefField(ref, fieldsByKey, objectsById)));
+
+    return text || '—';
+  }
+
+  const [ref] = getColumnRefs(column);
+  if (!ref) return '—';
+
+  const valueField = getColumnRefField(ref, fieldsByKey, objectsById);
+  const raw = getColumnRefRawValue(values, ref);
 
   if (raw === null || raw === undefined || raw === '') return '—';
 
-  if (field?.type === EListFieldType.DATE && typeof raw === 'string') {
-    const [year, month, day] = raw.split('-');
-    if (year && month && day) return `${day}/${month}/${year}`;
-  }
+  if (valueField?.type === EListFieldType.DATE) return formatPlainValue(raw, valueField);
 
   if (valueField?.type === EListFieldType.TEXT && valueField.mask && typeof raw === 'string') {
     const masked = applyMask(raw, valueField.mask);
@@ -44,8 +69,8 @@ export function formatColumnValue(
     );
   }
 
-  if (field?.type === EListFieldType.SELECT && field.internal_list_id) {
-    const list = internalListsById[field.internal_list_id];
+  if (valueField?.type === EListFieldType.SELECT && valueField.internal_list_id) {
+    const list = internalListsById[valueField.internal_list_id];
 
     if (list?.display_style === EInternalListDisplayStyle.BADGE) {
       const item = list.items.find(listItem => listItem.label === raw);
@@ -62,7 +87,7 @@ export function formatColumnValue(
     }
   }
 
-  if (field?.type === EListFieldType.LONG_TEXT) {
+  if (valueField?.type === EListFieldType.LONG_TEXT) {
     return (
       <span className="block max-w-75 whitespace-normal">
         {String(raw)}

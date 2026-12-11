@@ -13,8 +13,14 @@ import { BRAND_NAME } from '@/src/shared/constants/brand';
 
 type NavItem = { href: string; icon: string; labelKey: string };
 
+const REVEAL_ON_EXPAND = 'transition-opacity duration-200 lg:opacity-0 lg:group-hover:opacity-100 lg:group-has-[:focus-visible]:opacity-100';
+
 const RECORD_NAV_ITEMS: NavItem[] = [
   { href: '/list', icon: 'lucide:folder-open', labelKey: 'nav.list' },
+];
+
+const ANALYTICS_NAV_ITEMS: NavItem[] = [
+  { href: '/admin/dashboard', icon: 'lucide:chart-bar-stacked', labelKey: 'nav.dashboard' },
 ];
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
@@ -42,13 +48,18 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
         onClick={onClose}
        />
 
+      <div
+        aria-hidden
+        className="hidden lg:block w-16 shrink-0"
+       />
+
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col w-64 shrink-0 bg-white text-gray-700 border-r border-gray-200 transition-transform dark:bg-neutral-900 dark:text-gray-300 dark:border-neutral-800 duration-200 ease-in-out lg:static lg:z-auto',
+          'group fixed inset-y-0 left-0 z-50 flex flex-col w-64 overflow-hidden whitespace-nowrap bg-white text-gray-700 border-r border-gray-200 transition-[width,translate,box-shadow] dark:bg-neutral-900 dark:text-gray-300 dark:border-neutral-800 duration-200 ease-in-out lg:w-16 lg:hover:w-64 lg:hover:shadow-xl lg:has-[:focus-visible]:w-64 lg:has-[:focus-visible]:shadow-xl',
           open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         )}
       >
-        <div className="flex items-center justify-between gap-2 h-16 px-5 border-b border-gray-200 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-2 h-16 px-4 border-b border-gray-200 dark:border-neutral-800">
           <Link
             href="/list"
             onClick={onClose}
@@ -62,7 +73,7 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
               className="w-8 h-8 shrink-0"
             />
 
-            <span className="font-semibold text-[15px] tracking-tight text-gray-900 truncate dark:text-gray-100">
+            <span className={cn('font-semibold text-[15px] tracking-tight text-gray-900 truncate dark:text-gray-100', REVEAL_ON_EXPAND)}>
               {BRAND_NAME}
             </span>
           </Link>
@@ -80,7 +91,7 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
           </button>
         </div>
 
-        <nav className="flex flex-col gap-6 px-3 py-6 overflow-y-auto">
+        <nav className="flex flex-col gap-6 px-3 py-6 overflow-x-hidden overflow-y-auto">
           <SidebarGroup
             title={t('nav.recordsSection')}
             items={RECORD_NAV_ITEMS}
@@ -89,21 +100,29 @@ export function AppSidebar({ user, open, onClose }: { user: IAuthUser; open: boo
 
           <UtilsIf condition={user.role === 'admin'}>
             {() => (
-              <SidebarGroup
-                title={t('nav.adminSection')}
-                items={ADMIN_NAV_ITEMS}
-                onNavigate={onClose}
-              />
+              <>
+                <SidebarGroup
+                  title={t('nav.analyticsSection')}
+                  items={ANALYTICS_NAV_ITEMS}
+                  onNavigate={onClose}
+                />
+
+                <SidebarGroup
+                  title={t('nav.adminSection')}
+                  items={ADMIN_NAV_ITEMS}
+                  onNavigate={onClose}
+                />
+              </>
             )}
           </UtilsIf>
         </nav>
 
-        <div className="mt-auto flex items-center shrink-0 gap-3 h-16 px-4 border-t border-gray-200 dark:border-neutral-800">
+        <div className="mt-auto flex items-center shrink-0 gap-3 h-16 px-3.5 border-t border-gray-200 dark:border-neutral-800">
           <span className="flex items-center justify-center shrink-0 w-9 h-9 rounded-sm bg-primary-50 font-mono text-xs font-medium text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
             {initials}
           </span>
 
-          <div className="flex flex-col min-w-0">
+          <div className={cn('flex flex-col min-w-0', REVEAL_ON_EXPAND)}>
             <span className="text-sm font-medium text-gray-900 truncate dark:text-gray-100">
               {user.name}
             </span>
@@ -124,9 +143,16 @@ function SidebarGroup({ title, items, onNavigate }: { title: string; items: NavI
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="px-3 pb-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-        {title}
-      </span>
+      <div className="merge-children items-center pb-1.5">
+        <span
+          aria-hidden
+          className="hidden h-[3px] rounded-full bg-gray-200 transition-opacity duration-200 lg:block lg:group-hover:opacity-0 lg:group-has-[:focus-visible]:opacity-0 dark:bg-neutral-700"
+        />
+
+        <span className={cn('px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.16em] text-gray-400 truncate dark:text-gray-500', REVEAL_ON_EXPAND)}>
+          {title}
+        </span>
+      </div>
 
       <UtilsFor
         each={items}
@@ -152,7 +178,9 @@ function SidebarGroup({ title, items, onNavigate }: { title: string; items: NavI
                 className="w-4 h-4 shrink-0"
               />
 
-              {t(item.labelKey)}
+              <span className={cn('truncate', REVEAL_ON_EXPAND)}>
+                {t(item.labelKey)}
+              </span>
             </Link>
           );
         }}
